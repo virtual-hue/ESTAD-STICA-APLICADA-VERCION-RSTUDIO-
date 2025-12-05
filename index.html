@@ -1,0 +1,2039 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Analizador de Datos, Estadística</title>
+    <!-- Carga de Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Carga de Chart.js y el plugin de Datalabels -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.2/dist/chart.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
+    <!-- NUEVO: Librería SheetJS para leer archivos de Excel -->
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+    
+    <!-- === KaTeX para renderizar fórmulas profesionales (LaTeX) === -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.css" crossorigin="anonymous">
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.js" crossorigin="anonymous"></script>
+    
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0d1117; /* Fondo oscuro */
+            color: #c9d1d9; /* Texto claro */
+            background-image: linear-gradient(rgba(110, 80, 220, 0.05) 1px, transparent 1px), linear-gradient(90deg, rgba(110, 80, 220, 0.05) 1px, transparent 1px);
+            background-size: 30px 30px;
+            /* Asegura que el footer se pegue abajo si el contenido es corto */
+            display: flex;
+            flex-direction: column;
+            min-height: 100vh;
+        }
+
+        /* Contenedor principal para empujar el footer */
+        .content-wrap {
+            flex: 1 0 auto;
+        }
+
+        /* Estilo para la tarjeta principal */
+        .main-card {
+            background-color: rgba(22, 27, 34, 0.8);
+            border: 1px solid #30363d;
+            box-shadow: 0 0 20px rgba(139, 92, 246, 0.2); /* Sombra púrpura */
+            backdrop-filter: blur(10px);
+        }
+
+        /* Estilo para los inputs */
+        .input-field, .select-field {
+            background-color: #0d1117;
+            border: 1px solid #30363d;
+            color: #c9d1d9;
+            caret-color: #8b5cf6; /* Cursor púrpura */
+            border-radius: 0.5rem; /* rounded-lg */
+            padding: 0.75rem;
+            width: 100%;
+            transition: all 0.2s ease-in-out;
+            text-align: left; /* Asegura la alineación a la izquierda */
+        }
+        .input-field:focus, .select-field:focus {
+            border-color: #8b5cf6; /* Borde púrpura al enfocar */
+            box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.3);
+            outline: none;
+        }
+        .select-field {
+            appearance: none;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3E%3Cpath stroke='%238b5cf6' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M6 8l4 4 4-4'/%3E%3C/svg%3E");
+            background-position: right 0.5rem center;
+            background-repeat: no-repeat;
+            background-size: 1.5em 1.5em;
+            padding-right: 2.5rem;
+        }
+        
+        /* Estilo para el botón principal */
+        .main-btn {
+            background: linear-gradient(90deg, #8b5cf6, #c026d3);
+            border: 1px solid #c026d3;
+            box-shadow: 0 0 15px rgba(192, 38, 211, 0.4);
+        }
+        .main-btn:hover {
+            background: linear-gradient(90deg, #7c3aed, #a21caf);
+        }
+        
+        /* Estilos para las tablas (Dark Mode) */
+        .summary-table {
+            min-width: 100%;
+            border: 1px solid #30363d;
+            margin-bottom: 1rem;
+            border-collapse: collapse; 
+        }
+        .summary-table th {
+            padding: 0.5rem 1rem;
+            text-align: left;
+            font-size: 0.75rem;
+            font-weight: 700;
+            color: #8b949e; /* Color de encabezado oscuro */
+            letter-spacing: 0.05em;
+            background-color: #161b22; /* Fondo de encabezado oscuro */
+            border-bottom: 1px solid #30363d; 
+        }
+        .summary-table td {
+            padding: 1rem 2rem;
+            font-size: 0.875rem;
+            white-space: nowrap;
+            border-top: 1px solid #30363d; /* Borde oscuro */
+        }
+        .summary-table-header {
+            font-size: 1.125rem; 
+            font-weight: 600; 
+            margin-top: 1rem; 
+            margin-bottom: 3rem; 
+            color: #a78bfa; 
+            border-bottom: 2px solid #8b5cf6; /* Borde púrpura */
+            padding-bottom: 0.25rem;
+        }
+        
+        /* Estilo para filas de fórmula clickeables */
+        .formula-row {
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+        .formula-row:hover {
+            background-color: rgba(139, 92, 246, 0.1); /* Brillo púrpura */
+        }
+        #modal-close-btn {
+            font-size: 2.5rem;
+            line-height: 1;
+            font-weight: bold;
+        }
+        
+        /* Ocultar el selector de color original */
+        input[type="color"] {
+            -webkit-appearance: none;
+            border: none;
+            width: 100%;
+            height: 40px;
+            cursor: pointer;
+            background: none;
+        }
+        input[type="color"]::-webkit-color-swatch-wrapper {
+            padding: 0;
+            border-radius: 0.5rem; /* rounded-lg */
+        }
+        input[type="color"]::-webkit-color-swatch {
+            border: 1px solid #30363d;
+            border-radius: 0.5rem; /* rounded-lg */
+        }
+        
+        /* Estilos para el Modal de Fórmulas */
+        #formula-modal {
+            background-color: rgba(0, 0, 0, 0.7);
+            backdrop-filter: blur(5px);
+        }
+        
+        /* Contenedor de Fórmulas (KaTeX) */
+        #formula-content {
+            border: 1px solid #30363d;
+            box-shadow: inset 0 0 10px rgba(139, 92, 246, 0.3);
+            max-height: 200px;
+            overflow-y: auto;
+            background-color: #0d1117; 
+            padding: 1rem; 
+            border-radius: 0.5rem; 
+            /* Importante: KaTeX usa su propio tamaño de fuente, lo ajustamos */
+            font-size: 1.1rem; 
+            line-height: 1.5;
+            text-align: center; /* Centrar la fórmula */
+        }
+
+        /* Contenedor de Cálculo (div, no pre) */
+        #calculation-content {
+            border: 1px solid #30363d;
+            box-shadow: inset 0 0 10px rgba(139, 92, 246, 0.3);
+            max-height: 200px;
+            overflow-y: auto;
+            background-color: #0d1117; 
+            padding: 1rem; 
+            border-radius: 0.5rem; 
+            font-size: 0.9rem;
+            text-align: left;
+        }
+
+        /* Contenedores de botones de utilidades */
+        .utility-buttons {
+            display: flex;
+            gap: 0.5rem; /* Espacio entre botones */
+            flex-wrap: wrap;
+            justify-content: flex-end; /* Alinear a la derecha en escritorio */
+        }
+
+        /* Estilo para el botón de importar */
+        #import-file-button, #clear-data-button {
+            background-color: #30363d; /* Un color más sutil que se integra con el dark mode */
+            color: #8b949e;
+            padding: 0.5rem 1rem;
+            border-radius: 0.5rem;
+            cursor: pointer;
+            transition: background-color 0.2s;
+            display: flex;
+            align-items: center;
+            border: 1px solid #484f58;
+            height: 36px; /* Altura uniforme */
+        }
+        #import-file-button:hover, #clear-data-button:hover {
+            background-color: rgba(139, 92, 246, 0.4); 
+            color: #c9d1d9;
+        }
+
+        /* Posicionamiento de botones en escritorio (utilizando el contenedor flex) */
+        .data-input-header {
+            position: absolute;
+            top: 270px;
+            right: 0.75rem;
+            z-index: 10;
+        }
+
+        /* Estilo para el input de columna (DENTRO DEL MODAL) */
+        #column-select-input-modal {
+            width: 50px; /* Ancho fijo para la letra */
+            text-align: center;
+            text-transform: uppercase;
+        }
+        
+        /* Contenedor de personalización de gráfico */
+        .chart-controls {
+            background-color: #161b22;
+            border-top: 1px solid #30363d;
+            padding-top: 1rem;
+            margin-top: 1rem;
+        }
+        .control-group label {
+            font-size: 0.75rem;
+            color: #8b949e;
+            margin-bottom: 0.25rem;
+            display: block;
+        }
+        
+        /* =========================================
+           MODO CELULAR (CORREGIDO)
+           ========================================= */
+        @media screen and (max-width: 768px) {
+            
+            /* 1. Ajustes generales del cuerpo */
+            body {
+                align-items: center;
+                padding: 10px;
+            }
+
+            .content-wrap {
+                width: 100%;
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+            }
+
+            /* 2. Tarjeta principal centrada */
+            .main-card {
+                width: 100% !important;
+                margin: 0 auto;
+                padding: 15px;
+            }
+
+            /* 3. BOTONES DE UTILIDAD (Limpiar / Importar) */
+            .data-input-header {
+                position: relative; /* Quitar absoluto en móvil */
+                top: auto;
+                right: auto;
+                justify-content: center; /* Centrar botones */
+                width: 100%;
+                margin-top: 10px;
+                margin-bottom: 10px; /* Corregido error tipográfico original */
+            }
+            
+            /* 4. TEXTO A LA IZQUIERDA */
+            .input-field, .select-field, textarea {
+                text-align: left !important; /* Fuerza el texto a la izquierda */
+            }
+
+            /* 5. Títulos sí centrados */
+            h1, h2, h3 {
+                text-align: center;
+            }
+
+            /* 6. Tablas con scroll */
+            .summary-table {
+                display: block;
+                overflow-x: auto;
+                white-space: nowrap;
+            }
+            
+            /* Ajustar el contenedor de datos en móvil */
+            .relative {
+                position: static;
+            }
+        }
+    </style>
+    
+</head>
+<body class="p-0 sm:p-0"> <!-- Padding 0 para footer full-width -->
+
+    <!-- --- Modal de Fórmulas (Oculto por defecto) --- -->
+    <div id="formula-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4">
+        <!-- Fondo oscuro del modal -->
+        <div id="modal-backdrop" class="fixed inset-0"></div>
+        
+        <!-- Contenido del Modal -->
+        <div class="main-card rounded-lg shadow-xl p-6 w-full max-w-lg z-10">
+            <div class="flex justify-between items-center mb-4">
+                <h3 id="formula-title" class="text-xl font-semibold text-blue-400">Fórmula</h3>
+                <button id="modal-close-btn" class="text-gray-400 hover:text-white">&times;</button>
+            </div>
+            <!-- La <pre> se cambia a <div> para renderizar KaTeX -->
+            <div id="formula-content" class="text-sm text-left"></div>
+            
+            <h4 class="text-lg font-semibold text-blue-400 mt-4 mb-2">Datos de tu Cálculo</h4>
+            <!-- CAMBIADO A DIV para permitir el renderizado de KaTeX -->
+            <div id="calculation-content" class="font-mono text-sm text-left"></div>
+        </div>
+    </div>
+    <!-- Fin del Modal -->
+    
+    <!-- --- Modal de Previsualización y Selección de Columna (NUEVO) --- -->
+    <div id="preview-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4">
+        <div id="preview-backdrop" class="fixed inset-0 bg-black bg-opacity-70 backdrop-blur-sm"></div>
+        <div class="main-card rounded-2xl shadow-2xl p-6 w-full max-w-sm z-10 text-center">
+            <h3 id="preview-header" class="text-xl font-bold text-green-400 mb-4">¡Archivo Cargado!</h3>
+            <p id="preview-message" class="text-sm text-gray-300 mb-4"></p>
+            
+            <!-- CONTROLES DE COLUMNA (Solo visibles para Excel/Modificables) -->
+            <div id="excel-controls" class="flex justify-center items-end space-x-3 mb-4 hidden">
+                <div class="flex flex-col items-start">
+                    <label for="column-index-modal" class="text-xs font-medium text-gray-400 mb-1">Columna a Cargar:</label>
+                    <input type="text" id="column-index-modal" value="A" maxlength="1" 
+                           class="input-field uppercase w-16 h-10 p-2 text-center text-sm" placeholder="A">
+                </div>
+                <button id="reload-col-btn" class="main-btn text-white font-bold py-2 px-4 rounded-lg transition duration-200 text-sm h-10">
+                    Recargar
+                </button>
+            </div>
+            
+            <!-- Área de Previsualización de Datos -->
+            <div id="preview-data" class="text-xs font-mono text-left bg-gray-900 p-3 rounded-lg max-h-60 overflow-y-auto border border-purple-500">
+                <!-- Todos los datos importados se insertan aquí -->
+            </div>
+            
+            <button id="preview-accept-btn" class="main-btn text-white font-bold py-2 px-6 rounded-lg transition duration-200 w-full text-sm mt-6">
+                ACEPTAR DATOS E IMPORTAR
+            </button>
+        </div>
+    </div>
+    <!-- Fin del Modal de Previsualización -->
+
+
+    <div class="content-wrap p-4 sm:p-8"> <!-- Contenedor de contenido con padding -->
+
+        <div class="max-w-6xl mx-auto">
+                
+            <!-- 1. Encabezado -->
+            <header class="text-center mb-8">
+                <h1 class="text-3xl sm:text-4xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-purple-400 to-blue-400">ANALISIS DE DATOS</h1>
+            </header>
+
+            <!-- 2. Tarjeta Principal de Entrada y Configuración -->
+            <main class="main-card rounded-2xl shadow-xl p-6 sm:p-8">
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                    
+                    <!-- 2a. Columna Izquierda (Entrada de Datos) -->
+                    <div class="relative"> 
+                        <h2 class="text-xl font-semibold text-blue-400 mb-3">1. CARGAR DATOS</h2>
+                        
+                        <!-- Controles de Importación y Limpieza -->
+                        <div class="data-input-header utility-buttons">
+                            <!-- Botón de Limpiar Datos (NUEVO) -->
+                            <button id="clear-data-button" class="mt-2 sm:mt-0 bg-red-700 hover:bg-red-800 text-white border-red-700">
+                                <!-- Icono SVG de Papelera (Trash) -->
+                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4 mr-1"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+                                Limpiar Datos
+                            </button>
+                            <!-- Botón de Importar -->
+                            <input type="file" id="file-input" accept=".csv, .txt, .xlsx, .xls" class="hidden"> 
+                            <button id="import-file-button" class="mt-2 sm:mt-0">
+                                <!-- Icono de Lucide: Upload -->
+                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4 mr-2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>
+                                Importar Datos
+                            </button>
+                        </div>
+                        
+                        <textarea id="data-input" 
+                                  class="w-full h-48 p-3 pt-3 rounded-lg focus:outline-none font-mono text-sm input-field mt-2 sm:mt-0"
+                                  placeholder="Ej: 4.68, 6.27, 7.70, Alto, 5.12, Bajo..."></textarea>
+                    </div>
+                    
+                    <!-- 2b. Columna Derecha (Configuración y Acción) -->
+                    <div>
+                        <h2 class="text-xl font-semibold text-blue-400 mb-3">2. Configuración de Análisis</h2>
+
+                        <label for="type-override" class="block text-sm font-medium text-gray-400 mb-2">Tipo de Variable </label>
+                        <select id="type-override" class="select-field">
+                            <option value="auto" selected>Detección Automática </option>
+                            <option value="qualitative">Cualitativa (Clasificación)</option>
+                            <option value="quantitative_discrete">Cuantitativa (Discreta)</option>
+                            <option value="quantitative_continuous">Cuantitativa (Continua)</option>
+                        </select>
+
+                        <div class="mt-6 mb-2 flex items-center justify-between">
+                            <label for="chart-theme" class="block text-sm font-medium text-gray-400">Tema del Gráfico:</label>
+                            <select id="chart-theme" class="select-field w-1/2 p-1 text-sm h-8">
+                                <option value="custom">Personalizado (Color abajo)</option>
+                                <option value="corporate" selected>Corporativo (Azul/Gris)</option>
+                                <option value="neon">Neón (Morado/Cian)</option>
+                                <option value="pastel">Pastel (Suave)</option>
+                                <option value="ocean">Océano (Verdes/Azules)</option>
+                            </select>
+                        </div>
+
+                        <label for="chart-color" class="block text-sm font-medium text-gray-400 mb-2">Color Personalizado:</label>
+                        <div class="relative mt-1 w-full h-10 rounded-lg border border-purple-500 overflow-hidden">
+                            <input type="color" id="chart-color" value="#8A2BE2" class="absolute inset-0">
+                        </div>
+                        
+                        <button id="analyze-btn" class="main-btn text-white font-bold py-3 px-6 rounded-lg transition duration-200 w-full text-lg mt-8 shadow-lg">
+                            INICIAR ANÁLISIS 
+                        </button>
+                    </div>
+                </div>
+            </main>
+<!-- --- Modal de Copia de Reporte (NUEVO) --- -->
+<div id="copy-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div id="copy-backdrop" class="fixed inset-0 bg-black bg-opacity-70 backdrop-blur-sm"></div>
+    <div class="main-card rounded-2xl shadow-2xl p-6 w-full max-w-xl z-10">
+        <h3 class="text-xl font-bold text-purple-400 mb-4">Reporte Listo para Copiar</h3>
+        <p class="text-sm text-gray-400 mb-2">Copia el texto de abajo para pegarlo en Word/Google Docs. Las fórmulas LaTeX y la imagen serán renderizadas allí.</p>
+        
+        <textarea id="copy-content-area" class="w-full text-left" contenteditable="true" style="min-height: 200px; max-height: 400px;"></textarea>
+
+        <button id="copy-to-clipboard-btn" class="main-btn text-white font-bold py-2 px-6 rounded-lg transition duration-200 w-full text-sm mt-6 bg-green-600 hover:bg-green-700">
+             <!-- Icono SVG de Copiar (Clipboard) -->
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4 mr-2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M18.5 5.5l1.5-1.5M10.5 4v-2c0-1.1.9-2 2-2h4c1.1 0 2 .9 2 2v2H10.5z"/></svg>
+            Copiar al Portapapeles
+        </button>
+    </div>
+</div>
+<!-- Fin del Modal de Copia -->
+            <!-- 3. Área de Resultados (Oculta al inicio) -->
+            <div id="results-area" class="hidden mt-8">
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                    
+                    <!-- 3a. Panel de Resultados (Tablas) -->
+                    <section id="output-pane" class="main-card rounded-2xl shadow-xl p-6 sm:p-8 flex flex-col">
+                        <h2 class="text-2xl font-semibold text-blue-400 mb-4">Resultados del Análisis</h2>
+                        <div id="analysis-output" class="font-mono text-sm text-slate-300 overflow-x-auto">
+                            <!-- El contenido de las tablas se genera aquí -->
+                        </div>
+                        
+                        <!-- Botones Post-Análisis (Inicialmente ocultos) -->
+                        <div id="post-analysis-buttons" class="hidden mt-6 flex flex-col sm:flex-row gap-4 justify-end border-t border-gray-700 pt-4">
+                            <!-- Botón 1: Copiar LaTeX -->
+                            <button id="copy-latex-btn" class="main-btn text-white font-bold py-2 px-4 rounded-lg flex items-center justify-center gap-2 text-sm transition-all duration-200">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path>
+                                    <rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect>
+                                </svg>
+                                <span>Copiar Tabla LaTeX</span>
+                            </button>
+
+                            <!-- Botón 2: Ir a Mathpix -->
+                            <a href="https://snip.mathpix.com/home" target="_blank" rel="noopener noreferrer" class="bg-gray-700 hover:bg-gray-600 border border-gray-600 text-white font-bold py-2 px-4 rounded-lg flex items-center justify-center gap-2 text-sm transition-all duration-200">
+                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
+                                    <polyline points="15 3 21 3 21 9"></polyline>
+                                    <line x1="10" y1="14" x2="21" y2="3"></line>
+                                </svg>
+                                Ir a Mathpix
+                            </a>
+                        </div>
+                    </section>
+                    
+                    <!-- 3b. Panel de Gráfico -->
+                    <section id="plot-pane" class="main-card rounded-2xl shadow-xl p-6 sm:p-8 flex flex-col">
+                        <h2 class="text-2xl font-semibold text-blue-400 mb-4">Gráfico Cuántico</h2>
+                        <div id="plot-canvas-container" class="w-full h-full min-h-[400px]">
+                            <canvas id="bar-chart"></canvas>
+                        </div>
+                        
+                        <!-- NUEVO: Panel de Personalización y Copiado -->
+                        <div class="chart-controls hidden" id="chart-controls-panel">
+                            <h3 class="text-lg font-bold text-purple-400 mb-4">Personalizar Gráfico</h3>
+                            
+                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-4">
+                                <div class="control-group">
+                                    <label>Título del Gráfico</label>
+                                    <input type="text" id="chart-title-input" class="input-field text-xs py-1" placeholder="Ej: Histograma de Edades">
+                                </div>
+                                <div class="control-group">
+                                    <label>Etiqueta Eje X</label>
+                                    <input type="text" id="chart-xlabel-input" class="input-field text-xs py-1" placeholder="Ej: Categorías">
+                                </div>
+                                <div class="control-group">
+                                    <label>Etiqueta Eje Y</label>
+                                    <input type="text" id="chart-ylabel-input" class="input-field text-xs py-1" placeholder="Ej: Frecuencia (fi)">
+                                </div>
+                            </div>
+
+                            <div class="flex flex-col gap-2 mt-4 border-t border-gray-700 pt-4">
+                                <!-- Fila de Botones de Acción -->
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                    <!-- Botón: Copiar Gráfico (Imagen) -->
+                                    <button id="copy-chart-img-btn" class="main-btn text-white font-bold py-2 px-4 rounded-lg flex items-center justify-center gap-2 text-sm transition-all duration-200">
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                            <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                                            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                                        </svg>
+                                        Copiar Imagen
+                                    </button>
+                                    
+                                    <!-- Botón: Descargar PNG -->
+                                    <button id="download-chart-btn" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded-lg flex items-center justify-center gap-2 text-sm transition-all duration-200">
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                                            <polyline points="7 10 12 15 17 10"></polyline>
+                                            <line x1="12" y1="15" x2="12" y2="3"></line>
+                                        </svg>
+                                        Descargar PNG
+                                    </button>
+                                </div>
+                                
+                                <!-- Botón Especial: Copiar Datos para Excel -->
+                                <button id="copy-excel-data-btn" class="bg-green-700 hover:bg-green-600 text-white font-bold py-2 px-4 rounded-lg flex items-center justify-center gap-2 text-sm transition-all duration-200 w-full mt-2 border border-green-500">
+                                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                                        <polyline points="14 2 14 8 20 8"></polyline>
+                                        <line x1="16" y1="13" x2="8" y2="13"></line>
+                                        <line x1="16" y1="17" x2="8" y2="17"></line>
+                                        <polyline points="10 9 9 9 8 9"></polyline>
+                                    </svg>
+                                    Copiar Datos para Excel (Editable)
+                                </button>
+                                <p class="text-[10px] text-gray-500 text-center italic mt-1">
+                                    * Usa "Copiar Datos" para crear un gráfico nativo editable en Excel/Word. 
+                                    <br> * Usa "Copiar Imagen" para pegar el gráfico visual actual.
+                                </p>
+                            </div>
+                        </div>
+                    </section>
+                </div>
+            </div>
+
+        </div>
+    </div> <!-- Fin .content-wrap -->
+    
+    <!-- --- Botón Flotante de WhatsApp -->
+    <a href="https://wa.me/51993897585" target="_blank" rel="noopener noreferrer" 
+       class="fixed bottom-6 right-6 bg-green-500 hover:bg-green-600 text-white rounded-full p-4 shadow-lg transition-transform duration-200 hover:scale-110 z-30">
+        <!-- Icono SVG de WhatsApp -->
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="w-8 h-8">
+            <path d="M12.001 2.002c-5.523 0-9.999 4.477-9.999 9.999 0 1.83.49 3.54 1.36 5.04l-1.34 4.88 5-1.32c1.45.81 3.12 1.3 4.88 1.3h.001c5.522 0 9.999-4.477 9.999-9.999s-4.477-9.999-9.999-9.999zm4.242 12.06c-.14.39-.83.73-1.13.76-.3.03-.68.04-1.02-.05-.34-.09-.75-.18-1.16-.36-.92-.41-1.77-.99-2.5-1.71-.85-.82-1.57-1.81-2.1-2.91-.18-.36-.31-.75-.39-1.14-.08-.39-.08-.78-.01-1.16.07-.38.35-.78.68-1.03.33-.25.7-.39.99-.39.29 0 .58.05.81.1l.1.06c.26.12.45.33.6.59.15.26.21.57.26.88.05.31.06.63.02.94-.04.31-.12.61-.26.88-.14.27-.33.51-.57.71-.24.2-.48.38-.66.52-.18.14-.35.26-.51.39-.16.13-.3.27-.42.42-.12.15-.22.31-.3.48-.08.17-.13.35-.14.53 0 .18.04.36.12.53.08.17.2.33.35.48.15.15.32.28.51.39.19.11.39.2.61.27.22.07.45.1.69.1.24 0 .48-.02.71-.07.23-.05.45-.13.66-.25.21-.12.4-.28.56-.47.16-.19.28-.41.37-.66.09-.25.14-.51.15-.78.01-.27.01-.54-.05-.79-.06-.25-.18-.49-.34-.69-.16-.2-.37-.36-.61-.47-.24-.11-.5-.17-.77-.17-.27 0-.53.05-.77.16-.24.11-.46.26-.61-.47.15-.21.27-.45.34-.71.07-.26.1-.53.05-.81-.05-.28-.15-.54-.3-.77-.15-.23-.34-.43-.57-.59-.23-.16-.5-.27-.78-.31-.28-.04-.56.02-.81.12-.25.1-.47.25-.66.45-.19.2-.34.44-.44.71-.1.27-.15.55-.15.84 0 .29.05.57.16.84.11.27.27.52.47.74.2.22.45.41.72.55.27.14.56.25.87.31.31.06.63.09.95.09.32 0 .64-.03.95-.09.31-.06.6-.17.87-.31.27-.14.52-.33.72-.55.2-.22.36-.47.47-.74.11-.27.16-.55.16-.84 0-.29-.05-.57-.15-.84-.1-.27-.25-.51-.44-.71-.19-.2-.4-.35-.66-.45z"/>
+        </svg>
+    </a>
+    
+    <!-- --- REEMPLAZADO ---: Footer Corporativo con tus datos y logos -->
+    <footer class="bg-black text-white py-12 mt-12 flex-shrink-0">
+        <div class="max-w-6xl mx-auto px-4">
+            
+            <!-- Grid Principal -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-8 mb-8">
+                <!-- Columna 1 (Izquierda): Tus Datos -->
+                <div class="md:text-left text-center">
+                     <!-- Logos Alineados -->
+                    <div class="flex items-center justify-center md:justify-start space-x-4 mb-4">
+                        <!-- Logo UNAS -->
+                        <img src="UNAS.png" alt="Logo UNAS" 
+                             class="w-20 h-20 rounded-full"
+                             onerror="this.style.display='none'; this.nextElementSibling.style.display='flex'"> <!-- Muestra placeholder si falla -->
+                        <div style="display:none;" class="w-20 h-20 rounded-full border-2 border-purple-400 shadow-lg bg-gray-700 flex items-center justify-center">
+                            <span class="text-xs text-gray-400">Logo UNAS</span>
+                        </div>
+                        
+                        <!-- Logo SUELOS -->
+                        <img src="SUELOS.webp" alt="Logo Suelos" 
+                             class="w-20 h-20 rounded-full"
+                             onerror="this.style.display='none'; this.nextElementSibling.style.display='flex'"> <!-- Muestra placeholder si falla -->
+                        <div style="display:none;" class="w-20 h-20 rounded-full border-2 border-purple-400 shadow-lg bg-gray-700 flex items-center justify-center">
+                            <span class="text-xs text-gray-400">Logo Suelos</span>
+                        </div>
+                    </div>
+
+                    <h3 class="text-lg font-bold mb-4">ESTUDIANTE</h3>
+                    <ul class="space-y-2 text-sm text-gray-400">
+                        <li>CABRERA AROSTEGUI SMITH FRANCHESCOLY</li>
+                    </ul>
+                </div>
+                
+                <!-- Columna 2 (Centro): Universidad -->
+                <div class="md:text-center text-center">
+                    <!-- <h3 class="text-lg font-bold mb-4">UNIVERSIDAD</h3> --> <!-- ELIMINADO -->
+                    <ul class="space-y-2 text-sm text-gray-400">
+                        <li class="pt-2 font-bold text-gray-200">UNIVERSIDAD NACIONAL AGRARIA DE LA SELVA</li>
+                        <li class="text-xs">FACULTAD DE RECURSOS NATURALES RENOVABLES</li>
+                        <li class="text-xs">ESCUELA PROFESIONAL DE INGENIERÍA EN CONSERVACIÓN DE SUELOS Y AGUA</li>
+                    </ul>
+                </div>
+                
+                <!-- Columna 3 (Derecha): Contacto -->
+                <div class="md:text-right text-center">
+                    <h3 class="text-lg font-bold mb-4">Contacto</h3>
+                    <ul class="space-y-2 text-sm text-gray-400">
+                        <li><a href="https://wa.me/51993897585" target="_blank" rel="noopener noreferrer" class="hover:text-purple-400"></a></li>
+                        <li><a href="https://wa.me/51993897585" target="_blank" rel="noopener noreferrer" class="hover:text-purple-400"> (WhatsApp)</a></li>
+                    </ul>
+                </div>
+            </div>
+
+            <!-- SECCIÓN LIBRO (Minimalista y Compacta, Centrada) -->
+            <div class="mt-6 pt-6 border-t border-gray-800 text-center flex justify-center">
+                <a href="https://es.scribd.com/document/748219811/Estadistica-Aplicada-Con-Rstudio" target="_blank" rel="noopener noreferrer" class="inline-flex items-center space-x-3 text-[10px] sm:text-xs text-gray-400 hover:text-purple-400 transition-all opacity-80 hover:opacity-100 border border-gray-800 hover:border-purple-500/30 bg-gray-900/50 rounded-full px-4 py-2">
+                    <!-- Icono Libro -->
+                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>
+                    <div class="flex flex-col text-left leading-none">
+                        <span class="font-bold text-gray-200">Libro: Estadística Aplicada con RStudio</span>
+                        <span class="text-[9px] text-gray-300 mt-0.5">Autor: Wilmer J. Bermudez Pino</span>
+                    </div>
+                    <!-- Icono Enlace Externo (Flecha) -->
+                    <svg xmlns="http://www.w3.org/2000/svg" width="12" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
+                </a>
+            </div>
+            
+            <!-- Línea divisoria y Copyright/Sociales -->
+            <div class="mt-4 flex flex-col justify-center items-center text-sm text-gray-400">
+                <p> 2025</p> <!-- Copyright Restaurado y Centrado -->
+                
+                <!-- Iconos de Redes Sociales -->
+                <div class="flex space-x-6 mt-4"> <!-- Aumentado space-x-6 -->
+                    <!-- Facebook -->
+                    <a href="https://www.facebook.com/Dj.smith.rs.virtual" target="_blank" rel="noopener noreferrer" aria-label="Facebook" class="hover:text-purple-400 transition-colors">
+                        <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M22 12c0-5.523-4.477-10-10-10S2 6.477 2 12c0 4.991 3.657 9.128 8.438 9.878v-6.987h-2.54V12h2.54V9.797c0-2.506 1.492-3.89 3.777-3.89 1.094 0 2.238.195 2.238.195v2.46h-1.26c-1.243 0-1.63.772-1.63 1.562V12h2.773l-.443 2.89h-2.33v6.988C18.343 21.128 22 16.991 22 12z" clip-rule="evenodd" /></svg>
+                    </a>
+                    <!-- TikTok -->
+                    <a href="https://www.tiktok.com/@smithcabrera2005?is_from_webapp=1&sender_device=pc" target="_blank" rel="noopener noreferrer" aria-label="TikTok" class="hover:text-purple-400 transition-colors">
+                        <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.7.03 1.28.01 2.57-.02 3.86-.53.04-1.06.03-1.59.02-1.22-.04-2.45-.11-3.66-.31-.03-2.14-.81-4.28-2.19-5.93-1.37-1.63-3.12-2.75-5.02-3.16-.03-1.3-.01-2.61.02-3.93.53-.03 1.06-.02 1.59-.02.78.02 1.57.05 2.35.1.2.01.4.03.59.05.18.02.35.04.53.06.18.03.37.05.55.08.24.04.48.08.71.13.13.03.26.06.39.09.13.04.25.08.38.13.17.06.33.13.5.21.13.06.26.12.39.19.1.05.2.11.3.17.08.05.16.1.25.16.1.07.2.14.29.21.13.1.26.2.1.07.19.15.29.23.1.08.19.16.29.25.09.08.18.16.27.24.1.09.19.18.28.28.09.09.18.19.26.29s.16.2.24.3c.08.1.15.2.22.31.08.11.14.22.21.33.07.11.13.23.19.34.06.12.12.24.17.36.05.12.1.25.14.37.1.26.18.52.24.79.06.27.1.54.12.82.02.28.02.56.01.84 0 .28-.02.57-.04.85-.02.28-.06.56-.1.84-.04.28-.1.55-.16.83z"/>
+                        </svg>
+                    </a>
+                </div>
+            </div>
+        </div>
+    </footer>
+    
+    <script>
+        // Declaramos la variable global para el gráfico
+        window.myBarChart = null;
+        // Variable global para almacenar el ArrayBuffer del archivo Excel
+        let excelFileBuffer = null;
+        let isExcelFile = false;
+        
+        // Variable para almacenar el código LaTeX generado
+        let generatedLatexCode = "";
+        // Variable para almacenar datos para Excel
+        let excelExportData = "";
+        
+        // Función para formatear números con precisión (evita -0.000)
+        function formatNumber(num, decimals = 3) {
+            if (num === 0) return num.toFixed(decimals); // Handle 0
+            if (isNaN(num)) return 'N/A';
+            let str = num.toFixed(decimals);
+            if (str.startsWith("-0.00")) {
+                str = str.substring(1); // Quita el "-"
+            }
+            // Aumentamos la precisión para los cálculos intermedios
+            if (decimals > 3) return num.toFixed(decimals);
+            return str;
+        }
+        
+        // Función para mostrar el modal de previsualización
+        function showPreviewModal(message, data) {
+            // Manejo de título y color del modal
+            // CORRECCIÓN 2: Asegurarse de que 'data' no sea null o undefined antes de acceder a 'length'
+            const dataArray = Array.isArray(data) ? data : [];
+            const isError = dataArray.length === 0;
+            
+            document.getElementById('preview-header').innerText = isError ? "Error de Importación" : "¡Archivo Cargado!";
+            document.getElementById('preview-header').classList.toggle('text-green-400', !isError);
+            document.getElementById('preview-header').classList.toggle('text-red-400', isError);
+
+            document.getElementById('preview-message').innerText = message;
+            // Muestra TODOS los datos importados, separados por salto de línea
+            document.getElementById('preview-data').innerHTML = dataArray.join('<br>');
+            
+            // Mostrar u ocultar controles de Excel
+            const excelControls = document.getElementById('excel-controls');
+            if (isExcelFile) {
+                excelControls.classList.remove('hidden');
+                document.getElementById('preview-accept-btn').innerText = "ACEPTAR DATOS E IMPORTAR";
+            } else {
+                excelControls.classList.add('hidden');
+                // Para CSV/TXT, el botón de aceptar hace la importación final
+                document.getElementById('preview-accept-btn').innerText = "ACEPTAR Y CONTINUAR";
+            }
+            
+            document.getElementById('preview-modal').classList.remove('hidden');
+        }
+        
+        // Función para ocultar el modal de previsualización
+        function hidePreviewModal() {
+            document.getElementById('preview-modal').classList.add('hidden');
+        }
+
+        // Función auxiliar para convertir letra de columna a índice (A=0, B=1, C=2, ...)
+        function colLetterToNumber(letter) {
+            let col = letter.toUpperCase();
+            let sum = 0;
+            for (let i = 0; i < col.length; i++) {
+                sum *= 26;
+                sum += col.charCodeAt(i) - 'A'.charCodeAt(0) + 1;
+            }
+            // Devolvemos el índice basado en 0
+            return sum - 1; 
+        }
+
+        // ----------------------------------------------------
+        // Lógica de Lectura del Archivo (Excel o CSV/TXT)
+        // ----------------------------------------------------
+        function readExcelColumn(buffer, columnIndex, columnIndexLetter) {
+            try {
+                const data = new Uint8Array(buffer);
+                const workbook = XLSX.read(data, { type: 'array' });
+                const firstSheetName = workbook.SheetNames[0];
+                const worksheet = workbook.Sheets[firstSheetName];
+                
+                if (!worksheet || !worksheet['!ref']) {
+                    return { data: [], message: `La hoja "${firstSheetName}" está vacía.` };
+                }
+
+                // Convertir la columna especificada a un array de valores
+                const range = XLSX.utils.decode_range(worksheet['!ref']);
+                let columnData = [];
+
+                // Iterar desde la primera fila hasta el final del rango
+                for(let R = range.s.r; R <= range.e.r; ++R) {
+                    const cellAddress = {c: columnIndex, r: R}; 
+                    const cellRef = XLSX.utils.encode_cell(cellAddress);
+                    const cell = worksheet[cellRef];
+                    
+                    if (R === range.s.r) {
+                         // Primera fila (Encabezado)
+                         const header = (cell && cell.v !== undefined) ? cell.v.toString().trim() : 'Sin Encabezado';
+                         columnData.push(`COLUMNA: ${header} (Fila ${R + 1})`);
+                         continue; // No incluir el encabezado como dato
+                    }
+                    
+                    // Si la celda existe, extraemos el valor
+                    if (cell && cell.v !== undefined && cell.v !== null) {
+                        columnData.push(cell.v.toString().trim());
+                    } else {
+                         columnData.push('');
+                    }
+                }
+                
+                // Filtramos los espacios en blanco que pueda haber añadido Excel al final
+                while (columnData.length > 0 && columnData[columnData.length - 1].trim() === '') {
+                    columnData.pop();
+                }
+
+                // Prepara los datos para la previsualización, manteniendo el índice de fila de Excel
+                const dataForDisplay = columnData.slice(0).map((val, index) => {
+                    if (index === 0) return `[${columnIndexLetter}]: ${val}`; 
+                    return `Fila ${range.s.r + index + 1}: ${val}`; 
+                });
+                
+                return { 
+                    data: columnData, 
+                    message: `Datos de la Columna ${columnIndexLetter} de la hoja "${firstSheetName}".`,
+                    dataForDisplay: dataForDisplay
+                };
+
+            } catch (error) {
+                console.error("Error leyendo archivo Excel:", error);
+                return { data: [], message: `Error procesando el archivo: ${error.message}`, dataForDisplay: [] };
+            }
+        }
+
+
+        function handleFileSelection(file) {
+            const fileName = file.name.toLowerCase();
+            excelFileBuffer = null;
+            
+            if (fileName.endsWith('.csv') || fileName.endsWith('.txt')) {
+                isExcelFile = false;
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    const content = e.target.result;
+                    const values = content.trim().split(/[\s,\t\n]+/).filter(val => val.length > 0);
+                    
+                    // Almacenamos el resultado en el textarea directamente para CSV/TXT
+                    document.getElementById('data-input').value = values.join(', ');
+                    
+                    // Previsualización
+                    const dataForDisplay = values.map((val, index) => `Dato ${index + 1}: ${val}`);
+                    showPreviewModal(`Archivo CSV/TXT cargado. Se encontraron ${values.length} datos.`, dataForDisplay);
+                };
+                reader.readAsText(file);
+                
+            } else if (fileName.endsWith('.xlsx') || fileName.endsWith('.xls')) {
+                isExcelFile = true;
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    excelFileBuffer = e.target.result; // Guardamos el buffer para recargar
+                    // Cargamos la columna A por defecto al abrir el modal
+                    loadColumnAndShowPreview('A');
+                };
+                reader.readAsArrayBuffer(file);
+            } else {
+                showPreviewModal('¡ERROR de Formato!', [`Formato de archivo no soportado. Por favor, usa .csv, .txt, .xlsx o .xls.`], []);
+            }
+        }
+        
+        // ----------------------------------------------------
+        // Lógica de Carga y Previsualización para Excel
+        // ----------------------------------------------------
+        function loadColumnAndShowPreview(columnIndexLetter) {
+            const columnIndex = colLetterToNumber(columnIndexLetter);
+            const columnIndexInputModal = document.getElementById('column-index-modal');
+            
+            // Actualizar el valor del input del modal
+            columnIndexInputModal.value = columnIndexLetter;
+            
+            if (columnIndex < 0 || columnIndexLetter.length === 0 || !excelFileBuffer) {
+                 showPreviewModal('¡ERROR!', [`No se ha seleccionado un archivo Excel o la columna es inválida (${columnIndexLetter}).`], []);
+                 return;
+            }
+            
+            // CORRECCIÓN 1: Pasar columnIndexLetter a readExcelColumn
+            const { data, message, dataForDisplay } = readExcelColumn(excelFileBuffer, columnIndex, columnIndexLetter);
+            
+            // Aseguramos que dataForDisplay sea un array para evitar el TypeError
+            const displayArray = Array.isArray(dataForDisplay) ? dataForDisplay : [];
+
+
+            // Actualizar el mensaje y los datos en el modal
+            // Verificamos la longitud de los datos filtrados para el mensaje
+            const dataForAnalysis = Array.isArray(data) ? data.slice(1).filter(val => val.length > 0) : [];
+            const finalMessage = `${message} Se encontraron ${dataForAnalysis.length} datos para análisis (excluyendo la cabecera y vacíos).`;
+            
+            // CORRECCIÓN 2: Usar displayArray que está garantizado como array
+            showPreviewModal(finalMessage, displayArray);
+            
+            // Almacenar los datos filtrados en un atributo temporal del botón de aceptar para el paso final
+            document.getElementById('preview-accept-btn').dataset.analysisData = dataForAnalysis.join(', ');
+
+            if (dataForAnalysis.length === 0) {
+                 document.getElementById('preview-accept-btn').disabled = true;
+                 document.getElementById('preview-accept-btn').classList.remove('main-btn');
+                 document.getElementById('preview-accept-btn').classList.add('bg-gray-500', 'cursor-not-allowed');
+            } else {
+                 document.getElementById('preview-accept-btn').disabled = false;
+                 document.getElementById('preview-accept-btn').classList.add('main-btn');
+                 document.getElementById('preview-accept-btn').classList.remove('bg-gray-500', 'cursor-not-allowed');
+            }
+        }
+        
+        // ----------------------------------------------------
+        // Lógica de Renderizado de KaTeX (Modificada)
+        // ----------------------------------------------------
+        function renderFormulasInModal(formula, calculation) {
+            const formulaContent = document.getElementById('formula-content');
+            const calculationContent = document.getElementById('calculation-content');
+            
+            // Limpiar contenedores
+            formulaContent.innerHTML = '';
+            calculationContent.innerHTML = '';
+
+            // 1. Renderizar la fórmula general (KaTeX, modo display)
+            try {
+                const renderedFormula = katex.renderToString(formula, {
+                    throwOnError: false, 
+                    displayMode: true,
+                });
+                formulaContent.innerHTML = renderedFormula;
+            } catch (e) {
+                formulaContent.innerHTML = `<p class="text-red-400">Error de renderizado de fórmula general: ${formula}</p>`;
+            }
+
+            // 2. Renderizar el cálculo paso a paso (KaTeX, línea por línea)
+            const lines = calculation.split('\n');
+            lines.forEach(line => {
+                const div = document.createElement('div');
+                div.style.marginBottom = '8px'; // Espacio entre líneas
+
+                // Intentamos renderizar KaTeX en modo display (centrado) si encontramos sintaxis
+                try {
+                    // Quitamos los $$ en los extremos para que KaTeX los maneje internamente
+                    const cleanLine = line.replace(/\$\$/g, '').trim(); 
+                    
+                    // Si la línea es puramente texto descriptivo (solo contiene \text), lo tratamos como texto
+                    if (cleanLine.startsWith('\\text')) {
+                        // Eliminamos la envoltura \text{} y mantenemos el texto a la izquierda
+                        const textContent = cleanLine.substring(5, cleanLine.length - 1).trim(); 
+                        div.style.textAlign = 'left';
+                        div.innerText = textContent;
+                    } else {
+                        // Es una ecuación, la renderizamos
+                        const renderedStep = katex.renderToString(cleanLine, {
+                            throwOnError: true, 
+                            displayMode: true, // Modo centrado para ecuaciones
+                        });
+                        div.innerHTML = renderedStep;
+                    }
+                } catch (e) {
+                    // Si falla, volvemos a mostrar el texto original (monoespaciado)
+                    div.style.fontFamily = 'monospace';
+                    div.style.textAlign = 'left';
+                    div.innerText = line;
+                }
+                calculationContent.appendChild(div);
+            });
+        }
+
+
+        // Esperamos a que el DOM esté cargado
+        document.addEventListener('DOMContentLoaded', (event) => {
+            
+            // --- Capturamos los elementos del DOM ---
+            const analyzeButton = document.getElementById('analyze-btn');
+            const dataInput = document.getElementById('data-input');
+            const analysisOutput = document.getElementById('analysis-output');
+            const chartContext = document.getElementById('bar-chart').getContext('2d');
+            const typeOverrideSelect = document.getElementById('type-override');
+            const chartColorInput = document.getElementById('chart-color');
+            const chartThemeSelect = document.getElementById('chart-theme'); // NUEVO
+            const resultsArea = document.getElementById('results-area');
+            const clearDataButton = document.getElementById('clear-data-button'); 
+            
+            const postAnalysisButtons = document.getElementById('post-analysis-buttons'); 
+            const copyLatexBtn = document.getElementById('copy-latex-btn');
+            
+            // --- Nuevos elementos de edición de gráfico ---
+            const chartControlsPanel = document.getElementById('chart-controls-panel');
+            const updateChartBtn = document.getElementById('update-chart-btn');
+            const copyChartImgBtn = document.getElementById('copy-chart-img-btn');
+            const downloadChartBtn = document.getElementById('download-chart-btn');
+            const copyExcelDataBtn = document.getElementById('copy-excel-data-btn');
+            const chartTitleInput = document.getElementById('chart-title-input');
+            const chartXLabelInput = document.getElementById('chart-xlabel-input');
+            const chartYLabelInput = document.getElementById('chart-ylabel-input');
+
+            // --- Elementos de Importación/Modal ---
+            const fileInput = document.getElementById('file-input');
+            const importButton = document.getElementById('import-file-button');
+            const previewAcceptBtn = document.getElementById('preview-accept-btn');
+            const reloadColBtn = document.getElementById('reload-col-btn');
+            const columnIndexInputModal = document.getElementById('column-index-modal');
+            const previewBackdrop = document.getElementById('preview-backdrop');
+            
+            // --- Modal de Fórmulas ---
+            const modal = document.getElementById('formula-modal');
+            const modalBackdrop = document.getElementById('modal-backdrop');
+            const modalCloseBtn = document.getElementById('modal-close-btn');
+
+            
+            // ---------------------------------------
+            // 1. Manejo de Eventos de Importación
+            // ---------------------------------------
+            
+            // 1.1 Simular click en input file
+            importButton.addEventListener('click', () => {
+                fileInput.click();
+            });
+
+            // 1.2 Detectar archivo seleccionado y mostrar modal (Excel) o cargar (CSV/TXT)
+            fileInput.addEventListener('change', (e) => {
+                const file = e.target.files[0];
+                if (!file) return;
+                handleFileSelection(file);
+                // FIX CRÍTICO: Reiniciar el valor del input file después de procesarlo.
+                // Esto permite seleccionar el MISMO archivo de nuevo sin recargar la página.
+                fileInput.value = ''; 
+            });
+            
+            // 1.3 Forzar mayúsculas y validación en el input de columna del modal
+            columnIndexInputModal.addEventListener('input', (e) => {
+                e.target.value = e.target.value.toUpperCase().replace(/[^A-Z]/g, '');
+            });
+            
+            // 1.4 Recargar columna al cambiar el input del modal
+            reloadColBtn.addEventListener('click', () => {
+                const newCol = columnIndexInputModal.value.trim().toUpperCase();
+                if (newCol) {
+                    loadColumnAndShowPreview(newCol);
+                } else {
+                    showPreviewModal('¡ERROR!', [`Por favor, ingresa una letra de columna válida.`], []);
+                }
+            });
+            
+            // 1.5 Botón ACEPTAR del modal
+            previewAcceptBtn.addEventListener('click', () => {
+                if (isExcelFile) {
+                    // Si es Excel, tomamos los datos guardados en el atributo temporal
+                    const dataString = previewAcceptBtn.dataset.analysisData;
+                    if (dataString) {
+                         dataInput.value = dataString;
+                    } else {
+                         // Esto no debería pasar si el botón no está deshabilitado
+                         console.error("No se pudieron recuperar los datos de análisis.");
+                    }
+                } 
+                // Para CSV/TXT, ya se cargó en dataInput en handleFileSelection
+                hidePreviewModal();
+            });
+            
+            // 1.6 Cierre del modal con el fondo
+            previewBackdrop.addEventListener('click', hidePreviewModal);
+
+            // 1.7 Lógica del botón Limpiar Datos (NUEVO)
+            clearDataButton.addEventListener('click', () => {
+                dataInput.value = '';
+                analysisOutput.innerHTML = '<p class="text-gray-500">Datos y resultados limpiados. Introduce nuevos datos para comenzar el análisis.</p>';
+                resultsArea.classList.add('hidden');
+                postAnalysisButtons.classList.add('hidden'); // Ocultar botones nuevos
+                chartControlsPanel.classList.add('hidden'); // Ocultar controles de gráfico
+                
+                if (window.myBarChart) {
+                    window.myBarChart.destroy();
+                    window.myBarChart = null;
+                }
+                excelFileBuffer = null;
+                isExcelFile = false;
+                
+                // Reiniciar también aquí por seguridad
+                fileInput.value = ''; 
+            });
+
+            // 1.8 Lógica del botón Copiar LaTeX (FIXED)
+            copyLatexBtn.addEventListener('click', () => {
+                if (generatedLatexCode) {
+                    // Fallback para iframes/entornos restringidos
+                    const textArea = document.createElement("textarea");
+                    textArea.value = generatedLatexCode;
+                    
+                    // Asegurar que el textarea no sea visible pero sea parte del DOM
+                    textArea.style.position = "fixed";
+                    textArea.style.left = "-9999px";
+                    textArea.style.top = "0";
+                    document.body.appendChild(textArea);
+                    
+                    textArea.focus();
+                    textArea.select();
+                    
+                    try {
+                        const successful = document.execCommand('copy');
+                        if(successful) {
+                            const originalContent = copyLatexBtn.innerHTML;
+                            copyLatexBtn.innerHTML = `
+                                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-green-400">
+                                    <polyline points="20 6 9 17 4 12"></polyline>
+                                </svg>
+                                <span class="text-green-400">¡Copiado!</span>
+                            `;
+                            copyLatexBtn.classList.add('border-green-500');
+                            setTimeout(() => {
+                                copyLatexBtn.innerHTML = originalContent;
+                                copyLatexBtn.classList.remove('border-green-500');
+                            }, 2000);
+                        } else {
+                             throw new Error('Copy command failed');
+                        }
+                    } catch (err) {
+                        console.error('Error al copiar: ', err);
+                        alert('Error al copiar al portapapeles. Intenta seleccionar y copiar manualmente.');
+                    }
+                    
+                    document.body.removeChild(textArea);
+                }
+            });
+            
+            // --- NUEVO: Lógica de Personalización de Gráficos ---
+            function updateChart() {
+                if (!window.myBarChart) return;
+                
+                // Actualizar Textos
+                const title = chartTitleInput.value;
+                const xlabel = chartXLabelInput.value;
+                const ylabel = chartYLabelInput.value;
+                const theme = chartThemeSelect.value;
+                let color = chartColorInput.value;
+                
+                // Sobreescribir color si se eligió un tema
+                color = getThemeColors(theme, 1, color);
+                
+                // Actualizar Opciones
+                window.myBarChart.options.plugins.title.text = title;
+                window.myBarChart.options.scales.x.title.text = xlabel;
+                window.myBarChart.options.scales.y.title.text = ylabel;
+                
+                // Actualizar Color
+                window.myBarChart.data.datasets[0].backgroundColor = color;
+                window.myBarChart.data.datasets[0].borderColor = color;
+                
+                window.myBarChart.update();
+            }
+            
+            // Listeners para inputs de personalización
+            chartTitleInput.addEventListener('input', updateChart);
+            chartXLabelInput.addEventListener('input', updateChart);
+            chartYLabelInput.addEventListener('input', updateChart);
+            chartColorInput.addEventListener('input', updateChart); // El color también actualiza en vivo
+            chartThemeSelect.addEventListener('change', updateChart); // El tema también actualiza en vivo
+            
+            // --- Lógica de Copiado de IMAGEN (Hack para Canvas) ---
+            copyChartImgBtn.addEventListener('click', () => {
+                if(!window.myBarChart) return;
+                
+                try {
+                    const canvas = document.getElementById('bar-chart');
+                    const imgUrl = canvas.toDataURL('image/png');
+                    
+                    // Crear un elemento imagen temporal
+                    const img = document.createElement('img');
+                    img.src = imgUrl;
+                    img.style.position = 'fixed';
+                    img.style.left = '-9999px';
+                    document.body.appendChild(img);
+                    
+                    // Seleccionar la imagen
+                    const range = document.createRange();
+                    range.selectNode(img);
+                    const selection = window.getSelection();
+                    selection.removeAllRanges();
+                    selection.addRange(range);
+                    
+                    // Intentar copiar usando execCommand (mejor compatibilidad aquí)
+                    try {
+                        const successful = document.execCommand('copy');
+                        if (successful) {
+                            const originalHTML = copyChartImgBtn.innerHTML;
+                            copyChartImgBtn.innerHTML = `<span class="text-green-400">¡Imagen Copiada!</span>`;
+                            setTimeout(() => { copyChartImgBtn.innerHTML = originalHTML; }, 2000);
+                        } else {
+                            throw new Error("Copy failed");
+                        }
+                    } catch (err) {
+                        console.warn("Clipboard API failed, downloading instead", err);
+                        // Fallback: Descargar si no se puede copiar
+                        const link = document.createElement('a');
+                        link.href = imgUrl;
+                        link.download = 'grafico_estadistico.png';
+                        link.click();
+                        alert("No se pudo copiar al portapapeles directamente por restricciones del navegador. Se ha descargado la imagen en su lugar.");
+                    }
+                    
+                    document.body.removeChild(img);
+                    selection.removeAllRanges();
+                    
+                } catch (e) {
+                    console.error("Error exporting chart", e);
+                }
+            });
+            
+            // --- Lógica Descargar PNG ---
+            downloadChartBtn.addEventListener('click', () => {
+                if(!window.myBarChart) return;
+                const link = document.createElement('a');
+                link.href = document.getElementById('bar-chart').toDataURL('image/png');
+                link.download = 'grafico_estadistico.png';
+                link.click();
+            });
+            
+            // --- Lógica Copiar Datos Excel ---
+            copyExcelDataBtn.addEventListener('click', () => {
+                if (!excelExportData) return;
+                
+                const textArea = document.createElement("textarea");
+                textArea.value = excelExportData;
+                textArea.style.position = "fixed";
+                textArea.style.left = "-9999px";
+                document.body.appendChild(textArea);
+                textArea.focus();
+                textArea.select();
+                
+                try {
+                    document.execCommand('copy');
+                    const originalHTML = copyExcelDataBtn.innerHTML;
+                    copyExcelDataBtn.innerHTML = `<span class="text-green-200">¡Datos Copiados! Pégalos en Excel</span>`;
+                    setTimeout(() => { copyExcelDataBtn.innerHTML = originalHTML; }, 2500);
+                } catch (err) {
+                    alert("Error al copiar datos.");
+                }
+                document.body.removeChild(textArea);
+            });
+
+
+            // Registramos el plugin de datalabels globalmente
+            Chart.register(ChartDataLabels);
+            
+            // --- Lógica de Temas de Color ---
+            // Función auxiliar para obtener colores según tema
+            function getThemeColors(theme, count, baseColor) {
+                if (theme === 'custom') return baseColor;
+                
+                // Generar paletas
+                if (theme === 'corporate') { // Azul grisáceo
+                    return '#3b82f6';
+                }
+                if (theme === 'neon') { // Gradiente simulado o color brillante
+                    return '#d946ef'; // Fuchsia
+                }
+                if (theme === 'pastel') {
+                    return '#fca5a5'; // Rojo claro
+                }
+                if (theme === 'ocean') {
+                    return '#06b6d4'; // Cyan
+                }
+                return baseColor;
+            }
+            
+            // --- Opciones de Gráfico (Dark Mode) ---
+            let chartOptionsBase = {
+                responsive: true,
+                maintainAspectRatio: false,
+                backgroundColor: '#161b22', // Fondo para exportación
+                plugins: {
+                    legend: { display: false, labels: { color: '#c9d1d9', font: {size: 14} } },
+                    title: { display: true, font: { size: 18, weight: 'bold' }, color: '#ffffff', padding: 20 },
+                    datalabels: {
+                        color: '#ffffff',
+                        anchor: 'end',
+                        align: 'top',
+                        offset: 4,
+                        font: { weight: 'bold', size: 12 },
+                        backgroundColor: 'rgba(0,0,0,0.5)',
+                        borderRadius: 4,
+                        padding: 4
+                    }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        title: { display: true, text: 'Frecuencia (fi)', color: '#9ca3af', font: {size: 14} },
+                        ticks: { color: '#9ca3af', font: {size: 12} },
+                        grid: { color: '#374151' }
+                    },
+                    x: {
+                        title: { display: true, text: 'Categorías', color: '#9ca3af', font: {size: 14} },
+                        ticks: { color: '#9ca3af', font: {size: 12} },
+                        grid: { color: '#374151' }
+                    }
+                },
+                layout: {
+                    padding: {
+                        top: 30, // Espacio extra para etiquetas
+                        right: 20,
+                        left: 10,
+                        bottom: 10
+                    }
+                }
+            };
+
+            // --- Escuchamos el clic en el botón ANALIZAR ---
+            analyzeButton.addEventListener('click', () => {
+                
+                // 0. Limpiar el gráfico anterior si existe
+                if (window.myBarChart) {
+                    window.myBarChart.destroy();
+                }
+
+                // --- Mostrar paneles de resultados ---
+                resultsArea.classList.remove('hidden');
+                postAnalysisButtons.classList.remove('hidden'); 
+                chartControlsPanel.classList.remove('hidden'); // Mostrar panel de edición
+                
+                // Limpiar la consola de salida
+                analysisOutput.innerHTML = '';
+                let outputHtml = ''; 
+                generatedLatexCode = ''; 
+                excelExportData = ""; // Resetear datos Excel
+
+                // 1. Obtener y limpiar los datos del textarea
+                const rawData = dataInput.value;
+                const chartTheme = chartThemeSelect.value;
+                let chartColor = chartColorInput.value;
+                
+                // Sobreescribir color si se eligió un tema
+                chartColor = getThemeColors(chartTheme, 1, chartColor);
+
+                // --- LÓGICA DE LIMPIEZA ---
+                let cleanedData = rawData
+                    .replace(/^[a-zA-Z0-9_.]+\s*<-\s*c\s*\(/, '') 
+                    .replace(/\)$/, '')                           
+                    .replace(/['"]/g, '');                        
+                
+                const values = cleanedData.split(/[\s,\t\n]+/) 
+                    .map(val => val.trim())
+                    .filter(val => val.length > 0);
+
+                if (values.length === 0) {
+                    analysisOutput.innerHTML = '<span style="color: #EF4444; font-weight: bold;">[ERROR]</span><p>No se encontraron datos.</p>';
+                    return;
+                }
+                
+                const n = values.length;
+                let isQuantitative_auto = true;
+                let isDiscreta_auto = true;
+                const numericValues = [];
+                const textValues = [];
+
+                // 2. Analizar cada valor (Detección Automática)
+                for (const val of values) {
+                    const num = parseFloat(val);
+                    
+                    if (isNaN(num)) {
+                        isQuantitative_auto = false;
+                        textValues.push(val);
+                    } else {
+                        numericValues.push(num);
+                        if (num % 1 !== 0) {
+                            isDiscreta_auto = false;
+                        }
+                    }
+                }
+                
+                // --- Lógica de Anulación (Override) ---
+                const typeOverride = typeOverrideSelect.value;
+                let isQuantitative;
+                let isDiscreta;
+
+                if ((typeOverride === 'quantitative_discrete' || typeOverride === 'quantitative_continuous') && !isQuantitative_auto && textValues.length > 0) {
+                    analysisOutput.innerHTML = `<span style="color: #F87171; font-weight: bold;">[ERROR DE TIPO]</span>`;
+                    return;
+                }
+                
+                if (typeOverride === 'qualitative' && isQuantitative_auto) {
+                    isQuantitative = false;
+                    isDiscreta = false;
+                } else {
+                        switch (typeOverride) {
+                            case 'qualitative':
+                                isQuantitative = false;
+                                isDiscreta = false;
+                                break;
+                            case 'quantitative_discrete':
+                                isQuantitative = true;
+                                isDiscreta = true;
+                                break;
+                            case 'quantitative_continuous':
+                                isQuantitative = true;
+                                isDiscreta = false;
+                                break;
+                            case 'auto':
+                            default:
+                                isQuantitative = isQuantitative_auto;
+                                isDiscreta = isDiscreta_auto;
+                        }
+                }
+                
+                // 3. Construir el HTML de resultados
+                outputHtml = `<p><strong>Total de datos (n):</strong> ${n}</p>`;
+                
+                // Variables para el gráfico
+                let graphLabels = [];
+                let graphData = [];
+                let graphTitle = "Gráfico Estadístico";
+                let xLabel = "Categorías";
+                let yLabel = "Frecuencia (fi)";
+
+                // 4. ESTRUCTURA CONDICIONAL
+                
+                if (!isQuantitative) {
+                    // ============ CASO A: VARIABLE CUALITATIVA ============
+                    outputHtml += `<p><strong>Tipo de Variable:</strong> Cualitativa Nominal</p>`;
+                    graphTitle = "Distribución de Frecuencias (Cualitativa)";
+                    
+                    const freqMap = {};
+                    values.forEach(val => { freqMap[val] = (freqMap[val] || 0) + 1; });
+                    const categories = Object.keys(freqMap).sort();
+                    
+                    // Preparar datos Excel
+                    excelExportData = "Categoría\tFrecuencia (fi)\n";
+
+                    const tableData = categories.map(category => {
+                        const fi = freqMap[category];
+                        const hi = fi / n;
+                        const hiPorc = hi * 100;
+                        excelExportData += `${category}\t${fi}\n`; // Agregar a datos Excel
+                        return { category, fi, hi, hiPorc };
+                    });
+
+                    // GENERACIÓN CÓDIGO LATEX (Cualitativa)
+                    generatedLatexCode = "\\begin{table}[h]\n\\centering\n\\begin{tabular}{|l|c|c|c|}\n\\hline\n";
+                    generatedLatexCode += "Valor ($X_i$) & $f_i$ & $h_i$ & $h_i\\%$ \\\\\n\\hline\n";
+                    
+                    // c. Construir tabla HTML
+                    outputHtml += `
+                    <p class="summary-table-header">Tabla de Frecuencias</p>
+                    <table class="summary-table">
+                        <thead> 
+                        <tr>
+                            <th>Valor (Xi)</th>
+                            <th class="text-right">fi(Freq)</th>
+                            <th class="text-right">hi</th>
+                            <th class="text-right">hi%</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-700">
+                    `;
+                    
+                    let total_fi = 0;
+                    let total_hi = 0;
+                    
+                    tableData.forEach(row => {
+                        total_fi += row.fi;
+                        total_hi += row.hi;
+                        
+                        generatedLatexCode += `${row.category} & ${row.fi} & ${formatNumber(row.hi)} & ${formatNumber(row.hiPorc)}\\% \\\\\n`;
+
+                        outputHtml += `
+                            <tr>
+                                <td>${row.category}</td>
+                                <td class="text-right">${row.fi}</td>
+                                <td class="text-right">${formatNumber(row.hi)}</td>
+                                <td class="text-right">${formatNumber(row.hiPorc)}%</td>
+                            </tr>
+                        `;
+                    });
+                    
+                    generatedLatexCode += "\\hline\n";
+                    generatedLatexCode += `Total & ${total_fi} & ${formatNumber(total_hi)} & ${formatNumber(total_hi * 100)}\\% \\\\\n\\hline\n`;
+                    generatedLatexCode += "\\end{tabular}\n\\caption{Tabla de Frecuencias}\n\\end{table}";
+
+                    outputHtml += `
+                        <tr class="font-bold bg-gray-800">
+                            <td>Total</td>
+                            <td class="text-right">${total_fi}</td>
+                            <td class="text-right">${formatNumber(total_hi)}</td>
+                            <td class="text-right">${formatNumber(total_hi * 100)}%</td>
+                        </tr>
+                        </tbody>
+                    </table>
+                    `;
+                    
+                    // Preparar datos gráfico
+                    graphLabels = tableData.map(row => row.category);
+                    graphData = tableData.map(row => row.fi);
+                    
+                } else if (isQuantitative && isDiscreta) {
+                    // ============ CASO B: DISCRETA ============
+                    outputHtml += `<p><strong>Tipo de Variable:</strong> Cuantitativa Discreta (Sin Agrupar)</p>`;
+                    graphTitle = "Distribución de Frecuencias (Discreta)";
+                    xLabel = "Valor (Xi)";
+
+                    const freqMap = {};
+                    numericValues.forEach(val => { freqMap[val] = (freqMap[val] || 0) + 1; });
+                    const categories = Object.keys(freqMap).map(Number).sort((a, b) => a - b);
+                    
+                    // Preparar datos Excel
+                    excelExportData = "Valor (Xi)\tFrecuencia (fi)\n";
+
+                    // GENERACIÓN CÓDIGO LATEX
+                    generatedLatexCode = "\\begin{table}[h]\n\\centering\n\\begin{tabular}{|c|c|c|c|c|c|c|}\n\\hline\n";
+                    generatedLatexCode += "Valor ($X_i$) & $f_i$ & $F_i$ & $h_i$ & $H_i$ & $h_i\\%$ & $H_i\\%$ \\\\\n\\hline\n";
+
+                    outputHtml += `
+                    <p class="summary-table-header">Tabla de Frecuencias (Discreta)</p>
+                    <table class="summary-table">
+                        <thead> 
+                        <tr>
+                            <th>Valor (Xi)</th>
+                            <th class="text-right">fi(Freq)</th>
+                            <th class="text-right">Fi(Acum)</th>
+                            <th class="text-right">hi</th>
+                            <th class="text-right">Hi(Acum)</th>
+                            <th class="text-right">hi%</th>
+                            <th class="text-right">Hi%(Acum)</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-700">
+                    `;
+                    
+                    let total_fi = 0;
+                    let total_hi = 0;
+                    let cum_Fi = 0;
+                    let cum_Hi = 0;
+
+                    for (const category of categories) {
+                        const fi = freqMap[category];
+                        const hi = fi / n;
+                        cum_Fi += fi;
+                        cum_Hi += hi;
+                        const hiPorc = hi * 100;
+                        const HiPorc = cum_Hi * 100;
+                        total_fi += fi;
+                        total_hi += hi;
+                        
+                        graphLabels.push(category.toString());
+                        graphData.push(fi);
+                        
+                        excelExportData += `${category}\t${fi}\n`; // Agregar a datos Excel
+
+                        generatedLatexCode += `${category} & ${fi} & ${cum_Fi} & ${formatNumber(hi)} & ${formatNumber(cum_Hi)} & ${formatNumber(hiPorc)}\\% & ${formatNumber(HiPorc)}\\% \\\\\n`;
+
+                        outputHtml += `
+                            <tr>
+                                <td>${category}</td>
+                                <td class="text-right">${fi}</td>
+                                <td class="text-right">${cum_Fi}</td>
+                                <td class="text-right">${formatNumber(hi)}</td>
+                                <td class="text-right">${formatNumber(cum_Hi)}</td>
+                                <td class="text-right">${formatNumber(hiPorc)}%</td>
+                                <td class="text-right">${formatNumber(HiPorc)}%</td>
+                            </tr>
+                        `;
+                    }
+                    
+                    generatedLatexCode += "\\hline\n";
+                    generatedLatexCode += `Total & ${total_fi} & - & ${formatNumber(total_hi)} & - & ${formatNumber(total_hi * 100)}\\% & - \\\\\n\\hline\n`;
+                    generatedLatexCode += "\\end{tabular}\n\\caption{Tabla de Frecuencias}\n\\end{table}";
+
+                    outputHtml += `
+                        <tr class="font-bold bg-gray-800">
+                            <td>Total</td>
+                            <td class="text-right">${total_fi}</td>
+                            <td class="text-right">--</td>
+                            <td class="text-right">${formatNumber(total_hi)}</td>
+                            <td class="text-right">--</td>
+                            <td class="text-right">${formatNumber(total_hi * 100)}%</td>
+                            <td class="text-right">--</td>
+                        </tr>
+                        </tbody>
+                    </table>
+                    `;
+                    
+                    // --- MEDIDAS DE RESUMEN (DISCRETA - SIN AGRUPAR) ---
+                    let sumPM = 0;
+                    const sumXiTerms = numericValues.map(v => formatNumber(v, 10)).join(' + ');
+                    numericValues.forEach(val => { sumPM += val; });
+                    const P_Mues = sumPM / n;
+                    // Formula: Σ Xi / n
+                    const P_Mues_calc = `\\sum X_i\n$$ \\sum X_i = ${sumXiTerms} = ${formatNumber(sumPM, 10)} $$\n\nn\n$$ n = ${n} $$\n\n\\text{Sustitución}\n$$ \\bar{X} = \\frac{${formatNumber(sumPM, 10)}}{${n}} $$\n\n\\text{Resultado}\n$$\\bar{X} = ${formatNumber(P_Mues, 10)}$$`;
+
+
+                    const sortedValues = [...numericValues].sort((a, b) => a - b);
+                    let Me_Mues;
+                    let Me_Mues_calc;
+
+                    if (n % 2 === 0) {
+                        const index1 = n / 2 - 1;
+                        const index2 = n / 2;
+                        Me_Mues = (sortedValues[index1] + sortedValues[index2]) / 2;
+                        
+                        const val1 = formatNumber(sortedValues[index1], 10);
+                        const val2 = formatNumber(sortedValues[index2], 10);
+                        Me_Mues_calc = `\\text{Datos ordenados}\n${sortedValues.map(v => formatNumber(v, 10)).join(', ')}\n\n\\text{Valores centrales (n par): } ${val1} \\text{ y } ${val2}\n\n\\text{Fórmula}\n$$Me = \\frac{${val1} + ${val2}}{2} = ${formatNumber(Me_Mues, 10)}$$\n\n\\text{Resultado}\n$$Me = ${formatNumber(Me_Mues, 10)}$$`;
+                    } else {
+                        const index = Math.floor(n / 2);
+                        Me_Mues = sortedValues[index];
+                        Me_Mues_calc = `\\text{Datos ordenados}\n${sortedValues.map(v => formatNumber(v, 10)).join(', ')}\n\n\\text{Posición central (n impar): } ${index + 1}\n\n\\text{Mediana es el valor en esa posición}\n\\text{Resultado}\n$$Me = ${formatNumber(Me_Mues, 10)}$$`;
+                    }
+
+
+                    let Mo_Mues_str = 'Amodal';
+                    let maxFreq = 0;
+                    const freqCounts = {};
+                    numericValues.forEach(val => {
+                        freqCounts[val] = (freqCounts[val] || 0) + 1;
+                        if (freqCounts[val] > maxFreq) maxFreq = freqCounts[val];
+                    });
+                    
+                    // --- Generación del cálculo de la Moda ---
+                    let modeCalculation = "\\text{Frecuencia de cada valor}\n";
+                    
+                    const modes = Object.keys(freqCounts).filter(key => freqCounts[key] === maxFreq);
+                    const allSameFreq = categories.every(cat => freqCounts[cat] === maxFreq); 
+
+                    if (maxFreq > 1 || n === 1) { 
+                        if (modes.length > 0 && !(allSameFreq && modes.length > 1)) {
+                             Mo_Mues_str = modes.map(Number).sort((a, b) => a - b).join(', ');
+                        }
+                    }
+                    
+                    Object.keys(freqCounts).map(Number).sort((a, b) => a - b).forEach(val => {
+                        modeCalculation += `\\text{Valor } ${formatNumber(val, 3)}: ${freqCounts[val]}\n`;
+                    });
+
+                    if (Mo_Mues_str === 'Amodal') {
+                        modeCalculation += `\n\\text{Frecuencia Máxima: } ${maxFreq}\n\n\\text{Resultado}\nMo = \\text{No hay un valor que se repita con una frecuencia máxima clara (Amodal).}`;
+                    } else {
+                        modeCalculation += `\n\\text{Frecuencia Máxima: } ${maxFreq}\n\n\\text{Resultado}\n$$Mo = ${Mo_Mues_str}$$`;
+                    }
+
+                    const Mo_Mues_calc = modeCalculation;
+
+                    let sumLogXi = 0;
+                    let logXiTerms = [];
+                    let validMG = true;
+                    for (const val of numericValues) {
+                        if (val <= 0) { validMG = false; break; }
+                        const logVal = Math.log10(val);
+                        sumLogXi += logVal;
+                        logXiTerms.push(`\\log(${formatNumber(val, 10)})`);
+                    }
+                    const Me_Geo = validMG ? Math.pow(10, sumLogXi / n) : NaN;
+                    const Me_Geo_calc = validMG ? `\\text{Sumatoria de los logaritmos (}\\sum \\log(X_i)\\text{)}\n$$ \\sum \\log(X_i) = ${logXiTerms.join(' + ')} = ${formatNumber(sumLogXi, 10)} $$\n\n\\text{Promedio logarítmico}\n$$ \\frac{${formatNumber(sumLogXi, 10)}}{${n}} = ${formatNumber(sumLogXi / n, 10)} $$\n\n\\text{Aplicar el antilogaritmo (}10^x\\text{)}\n$$X_g = 10^{${formatNumber(sumLogXi / n, 10)}} = ${formatNumber(Me_Geo, 10)}$$\n\n\\text{Resultado}\n$$X_g = ${formatNumber(Me_Geo, 10)}$$`: `N/A (Datos contienen 0 o negativos. La media geométrica solo aplica a valores positivos)`;
+
+                    let sumMA = 0;
+                    let reciprocalTerms = [];
+                    let validMA = true;
+                    for (const val of numericValues) {
+                        if (val === 0) { validMA = false; break; }
+                        const recipVal = 1 / val;
+                        sumMA += recipVal;
+                        reciprocalTerms.push(`\\frac{1}{${formatNumber(val, 10)}}`);
+                    }
+                    const sumReciprocalTerms = reciprocalTerms.join(' + ');
+                    const Me_Arm = validMA ? (n / sumMA) : NaN;
+                    const Me_Arm_calc = validMA ? `\\text{Sumar los inversos (}\\sum \\frac{1}{X_i}\\text{)}\n$$ \\sum \\frac{1}{X_i} = ${sumReciprocalTerms} = ${formatNumber(sumMA, 10)} $$\n\n\\text{Aplicar la fórmula}\n$$X_h = \\frac{${n}}{${formatNumber(sumMA, 10)}} = ${formatNumber(Me_Arm, 10)}$$\n\n\\text{Resultado}\n$$X_h = ${formatNumber(Me_Arm, 10)}$$`: `N/A (Datos contienen 0, lo cual es indefinido para el inverso)`;
+
+                    let sumVM = 0;
+                    let deviationTerms = [];
+                    numericValues.forEach(val => { 
+                        const diff = val - P_Mues;
+                        const diffSq = Math.pow(diff, 2);
+                        sumVM += diffSq;
+                        deviationTerms.push(`\\left(${formatNumber(val, 10)} - ${formatNumber(P_Mues, 10)}\\right)^2`);
+                    });
+                    const sumDeviationTerms = deviationTerms.join(' + ');
+                    const Va_Mues = (n > 1) ? (sumVM / (n - 1)) : 0;
+                    const Va_Mues_calc = `\\text{Promedio (}\\bar{X}\\text{)}\n$$\\bar{X} = ${formatNumber(P_Mues, 10)}$$\n\n\\text{Sumatoria de desviaciones al cuadrado (}\\sum(X_i - \\bar{X})^2\\text{)}\n$$ \\sum(X_i - \\bar{X})^2 = ${sumDeviationTerms} = ${formatNumber(sumVM, 10)} $$\n\n\\text{Aplicar la fórmula}\n$$S^2 = \\frac{${formatNumber(sumVM, 10)}}{${n - 1}} = ${formatNumber(Va_Mues, 10)}$$\n\n\\text{Resultado}\n$$S^2 = ${formatNumber(Va_Mues, 10)}$$`;
+                    
+                    const Des_Est = Math.sqrt(Va_Mues);
+                    const Des_Est_calc = `\\text{Varianza calculada (}S^2\\text{)}\n$$S^2 = ${formatNumber(Va_Mues, 10)}$$\n\n\\text{Aplicar la fórmula}\n$$S = \\sqrt{${formatNumber(Va_Mues, 10)}} = ${formatNumber(Des_Est, 10)}$$\n\n\\text{Resultado}\n$$S = ${formatNumber(Des_Est, 10)}$$`;
+                    
+                    const Cof_Var = Math.abs(Des_Est / P_Mues) * 100;
+                    const Cof_Var_calc = `\\text{Desviación Estándar (}S\\text{) y Promedio (}\\bar{X}\\text{)}\n$$S = ${formatNumber(Des_Est, 10)}\n\\bar{X} = ${formatNumber(P_Mues, 10)}$$\n\n\\text{Aplicar la fórmula}\n$$C.V\\% = \\left( \\frac{${formatNumber(Des_Est, 10)}}{|${formatNumber(P_Mues, 10)}|} \\right) \\cdot 100\\% = ${formatNumber(Cof_Var, 10)}\\%$$\n\n\\text{Resultado}\n$$C.V\\% = ${formatNumber(Cof_Var, 10)}\\%$$`;
+                    
+                    // --- APPEND SUMMARY MEASURES TO LATEX CODE (DISCRETE) ---
+                    generatedLatexCode += "\n\n# Medidas de Resumen (Sin Agrupar)\n\n";
+                    generatedLatexCode += "## Promedio ($\\bar{X}$)\n" + P_Mues_calc + "\n\n";
+                    generatedLatexCode += "## Mediana (Me)\n" + Me_Mues_calc + "\n\n";
+                    generatedLatexCode += "## Moda (Mo)\n" + Mo_Mues_calc + "\n\n";
+                    generatedLatexCode += "## Media Geométrica ($X_g$)\n" + Me_Geo_calc + "\n\n";
+                    generatedLatexCode += "## Media Armónica ($X_h$)\n" + Me_Arm_calc + "\n\n";
+                    generatedLatexCode += "## Varianza ($S^2$)\n" + Va_Mues_calc + "\n\n";
+                    generatedLatexCode += "## Desviación Estándar ($S$)\n" + Des_Est_calc + "\n\n";
+                    generatedLatexCode += "## Coeficiente de Variación ($C.V\\%$)\n" + Cof_Var_calc + "\n\n";
+
+                    outputHtml += `
+                    <p class="summary-table-header">Medidas de Resumen (Sin Agrupar)</p>
+                    <table class="summary-table">
+                        <thead> 
+                            <tr><th>Medida</th><th class="text-right">Valor</th></tr>
+                        </thead>
+                        <tbody class="divide-y divide-gray-700">
+                            <tr class="formula-row" 
+                                data-title="Promedio (\\bar{X}) (Sin Agrupar)" 
+                                data-formula="\\bar{X} = \\frac{\\sum X_i}{n}\n\n\\text{Donde:}\n\\sum X_i = \\text{Suma de todos los valores}\nn = \\text{Número total de datos}"
+                                data-calculation="${P_Mues_calc}">
+                                <td>Promedio (\\bar{X})</td><td class="text-right">${formatNumber(P_Mues)}</td>
+                            </tr>
+                            <tr class="formula-row" 
+                                data-title="Mediana (Me) (Sin Agrupar)" 
+                                data-formula="\\text{Me} = \\text{Valor central de los datos ordenados}\n\n\\text{Si } n \\text{ es impar: } \\text{Me} = X_{\\left(\\frac{n+1}{2}\\right)}\n\\text{Si } n \\text{ es par: } \\text{Me} = \\frac{X_{\\left(\\frac{n}{2}\\right)} + X_{\\left(\\frac{n}{2}+1\\right)}}{2}"
+                                data-calculation="${Me_Mues_calc}">
+                                <td>Mediana (Me)</td><td class="text-right">${formatNumber(Me_Mues)}</td>
+                            </tr>
+                            <tr class="formula-row" 
+                                data-title="Moda (Mo) (Sin Agrupar)" 
+                                data-formula="\\text{Mo} = \\text{El valor (o valores) que más se repite en los datos.}"
+                                data-calculation="${Mo_Mues_calc}">
+                                <td>Moda (Mo)</td><td class="text-right">${Mo_Mues_str}</td>
+                            </tr>
+                            <tr class="formula-row" 
+                                data-title="Media Geométrica (Xg) (Sin Agrupar)" 
+                                data-formula="X_g = 10^{\\left( \\frac{\\sum \\log(X_i)}{n} \\right)}"
+                                data-calculation="${Me_Geo_calc}">
+                                <td>Media Geométrica (Xg)</td><td class="text-right">${formatNumber(Me_Geo)}</td>
+                            </tr>
+                            <tr class="formula-row" 
+                                data-title="Media Armónica (Xh) (Sin Agrupar)" 
+                                data-formula="X_h = \\frac{n}{\\sum \\left(\\frac{1}{X_i}\\right)}"
+                                data-calculation="${Me_Arm_calc}">
+                                <td>Media Armónica (Xh)</td><td class="text-right">${formatNumber(Me_Arm)}</td>
+                            </tr>
+                            <tr class="formula-row" 
+                                data-title="Varianza (S²) (Sin Agrupar)" 
+                                data-formula="S^2 = \\frac{\\sum (X_i - \\bar{X})^2}{n - 1}"
+                                data-calculation="${Va_Mues_calc}">
+                                <td>Varianza (S²)</td><td class="text-right">${formatNumber(Va_Mues)}</td>
+                            </tr>
+                            <tr class="formula-row" 
+                                data-title="Desviación Estándar (S) (Sin Agrupar)" 
+                                data-formula="S = \\sqrt{S^2}"
+                                data-calculation="${Des_Est_calc}">
+                                <td>Desviación Estándar (S)</td><td class="text-right">${formatNumber(Des_Est)}</td>
+                            </tr>
+                            <tr class="formula-row" 
+                                data-title="Coef. de Variación (C.V%) (Sin Agrupar)" 
+                                data-formula="C.V\\% = \\left( \\frac{S}{|\\bar{X}|} \\right) \\cdot 100\\%"
+                                data-calculation="${Cof_Var_calc}">
+                                <td>Coef. de Variación (C.V%)</td><td class="text-right">${formatNumber(Cof_Var)}%</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                    `;
+                    
+                    // --- GRÁFICO (CUANTITATIVA DISCRETA) ---
+                    let chartOptions = JSON.parse(JSON.stringify(chartOptionsBase)); // Clonar base
+                    chartOptions.plugins.title.text = `Gráfico de Barras`; 
+                    chartOptions.scales.x.title.text = 'Valor (Xi)';
+                    
+                    // Resetear inputs de personalización
+                    chartTitleInput.value = "Gráfico de Barras";
+                    chartXLabelInput.value = "Valor (Xi)";
+                    chartYLabelInput.value = "Frecuencia (fi)";
+                    
+                    window.myBarChart = new Chart(chartContext, {
+                        type: 'bar',
+                        data: {
+                            labels: chartLabels,
+                            datasets: [{
+                                type: 'bar',
+                                label: 'Frecuencia (fi)',
+                                data: chartData,
+                                backgroundColor: chartColor, 
+                                borderColor: chartColor, 
+                                borderWidth: 1
+                            }]
+                        },
+                        options: chartOptions
+                    });
+
+                } else {
+                    // ============ CASO C: CONTINUA (APDA) ============
+                    outputHtml += `<p><strong>Tipo de Variable:</strong> Cuantitativa Continua (Agrupados)</p>`;
+                    graphTitle = "Histograma de Frecuencias (Continua)";
+                    xLabel = "Intervalos";
+                    
+                    // --- INICIO DE LA LÓGICA APDA ---
+                    const y = numericValues;
+                    const n_ind = n;
+                    const vlrmax = Math.max(...y);
+                    const vlrmin = Math.min(...y);
+                    const rango = vlrmax - vlrmin;
+                    
+                    if (rango === 0) {
+                           outputHtml += '<span style="color: #EF4444; font-weight: bold;">[ERROR]</span><p>Todos los valores son idénticos.</p>';
+                           analysisOutput.innerHTML = outputHtml;
+                           return;
+                    }
+                    
+                    const n_clases = Math.round(1 + 3.3 * Math.log10(n_ind));
+                    const amp = rango / n_clases;
+
+                    outputHtml += `<p><strong>Rango (R):</strong> ${formatNumber(rango)} | <strong>N° Clases (k):</strong> ${n_clases} | <strong>Amplitud (A):</strong> ${formatNumber(amp)}</p>`; 
+
+                    let LimInf = [];
+                    let LimSup = [];
+                    let Xi = [];
+                    let fabs = new Array(n_clases).fill(0);
+                    let frel = [];
+                    let frelPor = [];
+                    let fabsacum = [];
+                    let frelacum = [];
+                    let frelacumPor = [];
+                    let puntos = [];
+                    for (let i = 0; i <= n_clases; i++) { puntos.push(vlrmin + (i * amp)); }
+                    
+                    for (let i = 0; i < n_clases; i++) {
+                        LimInf[i] = puntos[i];
+                        LimSup[i] = puntos[i+1];
+                        Xi[i] = (puntos[i] + puntos[i+1]) / 2;
+                    }
+                    
+                    for (let j = 0; j < n_ind; j++) {
+                        const val = y[j];
+                        if (val === vlrmax) { 
+                            fabs[n_clases - 1]++;
+                            continue;
+                        }
+                        for (let i = 0; i < n_clases; i++) {
+                            if (val >= puntos[i] && val < puntos[i+1]) {
+                                fabs[i]++;
+                                break;
+                            }
+                        }
+                    }
+
+                    let cum_fabs = 0;
+                    let cum_frel = 0;
+                    for (let i = 0; i < n_clases; i++) {
+                        frel[i] = fabs[i] / n_ind;
+                        frelPor[i] = frel[i] * 100;
+                        cum_fabs += fabs[i];
+                        cum_frel += frel[i];
+                        fabsacum[i] = cum_fabs;
+                        frelacum[i] = cum_frel;
+                        frelacumPor[i] = cum_frel * 100;
+                    }
+                    
+                    // Preparar datos Excel
+                    excelExportData = "Intervalo\tMarca de Clase (Xi)\tFrecuencia (fi)\n";
+
+                    // GENERACIÓN CÓDIGO LATEX (Continua)
+                    generatedLatexCode = "\\begin{table}[h]\n\\centering\n\\begin{tabular}{|c|c|c|c|c|c|c|c|}\n\\hline\n";
+                    generatedLatexCode += "Intervalo & $X_i$ & $f_i$ & $F_i$ & $h_i$ & $H_i$ & $h_i\\%$ & $H_i\\%$ \\\\\n\\hline\n";
+
+                    // --- Construir Tabla 1 (Frecuencias) ---
+                    outputHtml += `
+                    <p class="summary-table-header">Tabla de Frecuencias Para Datos Agrupados</p>
+                    <table class="summary-table">
+                        <thead> 
+                        <tr>
+                            <th>Intervalo</th>
+                            <th>Xi</th>
+                            <th class="text-right">fi(Freq)</th>
+                            <th class="text-right">Fi(Acum)</th>
+                            <th class="text-right">hi</th>
+                            <th class="text-right">Hi(Acum)</th>
+                            <th class="text-right">hi%</th>
+                            <th class="text-right">Hi%(Acum)</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-700">
+                    `;
+                    
+                    let total_fi = 0;
+                    let total_hi = 0;
+                    const chartLabels = [];
+
+                    for (let i = 0; i < n_clases; i++) {
+                        const isLastInterval = (i === n_clases - 1);
+                        const intervalLabel = `[${formatNumber(LimInf[i])} - ${formatNumber(LimSup[i])}${isLastInterval ? ']' : ')'}`; 
+                        
+                        chartLabels.push(intervalLabel);
+                        total_fi += fabs[i];
+                        total_hi += frel[i];
+                        
+                        excelExportData += `${intervalLabel}\t${formatNumber(Xi[i])}\t${fabs[i]}\n`; // Agregar a datos Excel
+
+                        generatedLatexCode += `${intervalLabel} & ${formatNumber(Xi[i])} & ${fabs[i]} & ${fabsacum[i]} & ${formatNumber(frel[i])} & ${formatNumber(frelacum[i])} & ${formatNumber(frelPor[i])}\\% & ${formatNumber(frelacumPor[i])}\\% \\\\\n`;
+
+                        outputHtml += `
+                            <tr>
+                                <td>${intervalLabel}</td>
+                                <td>${formatNumber(Xi[i])}</td>
+                                <td class="text-right">${fabs[i]}</td>
+                                <td class="text-right">${fabsacum[i]}</td>
+                                <td class="text-right">${formatNumber(frel[i])}</td>
+                                <td class="text-right">${formatNumber(frelacum[i])}</td>
+                                <td class="text-right">${formatNumber(frelPor[i])}%</td>
+                                <td class="text-right">${formatNumber(frelacumPor[i])}%</td>
+                            </tr>
+                        `;
+                    }
+                    
+                    generatedLatexCode += "\\hline\n";
+                    generatedLatexCode += `Total & - & ${total_fi} & - & ${formatNumber(total_hi)} & - & ${formatNumber(total_hi * 100)}\\% & - \\\\\n\\hline\n`;
+                    generatedLatexCode += "\\end{tabular}\n\\caption{Tabla de Frecuencias Agrupada}\n\\end{table}\n\n";
+
+                    // --- INICIO MEDIDAS DE RESUMEN (APDA - AGRUPADOS) ---
+                    let sumPM_ag = 0;
+                    for (let i = 0; i < n_clases; i++) { sumPM_ag += Xi[i] * fabs[i]; }
+                    const P_Mues_ag = sumPM_ag / n_ind;
+                    const P_Mues_ag_calc = `\\text{Sumatoria ponderada (}\\sum (X_i \\cdot f_i)\\text{)}\n$$ \\sum (X_i \\cdot f_i) = ${formatNumber(sumPM_ag, 10)} $$\n\n\\text{Aplicar la fórmula}\n$$ \\bar{X} = \\frac{${formatNumber(sumPM_ag, 10)}}{${n_ind}} = ${formatNumber(P_Mues_ag, 10)} $$\n\n\\text{Resultado:}\n$$\\bar{X} = ${formatNumber(P_Mues_ag, 10)}$$`;
+
+                    const n_medios = n_ind / 2;
+                    let w = 0;
+                    for (let i = 0; i < n_clases; i++) {
+                        if (fabsacum[i] >= n_medios) { w = i; break; }
+                    }
+                    const fabsacum_anterior = (w === 0) ? 0 : fabsacum[w-1];
+                    const Me_Mues_ag = (fabs[w] === 0) ? LimInf[w] : LimInf[w] + (((n_medios - fabsacum_anterior) / fabs[w]) * amp);
+                    const Me_Mues_ag_calc = `\\text{Datos de la Clase Mediana:}\n\\text{Clase Mediana}: [${formatNumber(LimInf[w])} - ${formatNumber(LimSup[w])})\n$$L_i = ${formatNumber(LimInf[w], 10)}, F_{i-1} = ${fabsacum_anterior}, f_i = ${fabs[w]}, A = ${formatNumber(amp, 10)}$$\n\n\\text{Aplicar la fórmula}\n$$Me = ${formatNumber(LimInf[w], 10)} + \\left[ \\frac{${n_medios} - ${fabsacum_anterior}}{${fabs[w]}} \\right] \\cdot ${formatNumber(amp, 10)} = ${formatNumber(Me_Mues_ag, 10)}$$\n\n\\text{Resultado:}\n$$Me = ${formatNumber(Me_Mues_ag, 10)}$$`;
+
+                    let u = 0;
+                    let numMayor = 0;
+                    for (let i = 0; i < n_clases; i++) {
+                        if (fabs[i] > numMayor) { numMayor = fabs[i]; u = i; }
+                    }
+                    let Mo_Mues_ag;
+                    const d1 = (u === 0) ? (fabs[u] - 0) : (fabs[u] - fabs[u-1]);
+                    const d2 = (u === n_clases - 1) ? (fabs[u] - 0) : (fabs[u] - fabs[u+1]);
+                    if (d1 + d2 === 0) { Mo_Mues_ag = LimInf[u]; } 
+                    else { Mo_Mues_ag = LimInf[u] + ((d1 / (d1 + d2)) * amp); } // <-- CORRECCIÓN DE BUG (Mo_MGues_ag)
+                    const Mo_Mues_ag_calc = `\\text{Datos de la Clase Modal:}\n\\text{Clase Modal}: [${formatNumber(LimInf[u])} - ${formatNumber(LimSup[u])})\n$$L_i = ${formatNumber(LimInf[u], 10)}, d_1 = ${d1}, d_2 = ${d2}, A = ${formatNumber(amp, 10)}$$\n\n\\text{Aplicar la fórmula}\n$$Mo = ${formatNumber(LimInf[u], 10)} + \\left[ \\frac{${d1}}{${d1} + ${d2}} \\right] \\cdot ${formatNumber(amp, 10)} = ${formatNumber(Mo_Mues_ag, 10)}$$\n\n\\text{Resultado:}\n$$Mo = ${formatNumber(Mo_Mues_ag, 10)}$$`;
+                    
+                    let sumMG = 0;
+                    let logXiFiTerms = [];
+                    let validMG_ag = true;
+                    for (let i = 0; i < n_clases; i++) {
+                        if (Xi[i] <= 0) { validMG_ag = false; break; }
+                        const logXiFi = fabs[i] * Math.log10(Xi[i]);
+                        sumMG += logXiFi;
+                        logXiFiTerms.push(`(${fabs[i]} \\cdot \\log(${formatNumber(Xi[i], 10)}))`);
+                    }
+                    const sumLogXiFiTerms = logXiFiTerms.join(' + ');
+                    const Me_Geo_ag = validMG_ag ? Math.pow(10, (sumMG / n_ind)) : NaN;
+                    const Me_Geo_ag_calc = validMG_ag ? `\\text{Sumatoria (}\\sum (f_i \\cdot \\log(X_i))\\text{)}\n$$ \\sum (f_i \\cdot \\log(X_i)) = ${sumLogXiFiTerms} = ${formatNumber(sumMG, 10)} $$\n\n\\text{Promedio logarítmico}\n$$ \\frac{${formatNumber(sumMG, 10)}}{${n_ind}} = ${formatNumber(sumMG / n_ind, 10)} $$\n\n\\text{Aplicar el antilogaritmo (}10^x\\text{)}\n$$X_g = 10^{${formatNumber(sumMG / n_ind, 10)}} = ${formatNumber(Me_Geo_ag, 10)}$$\n\n\\text{Resultado:}\n$$X_g = ${formatNumber(Me_Geo_ag, 10)}$$`: `N/A (Marcas de clase X_i son $\\leq 0$)`;
+
+                    let sumMA_ag = 0;
+                    let fiXiTerms = [];
+                    let validMA_ag = true;
+                    for (let i = 0; i < n_clases; i++) {
+                        if (Xi[i] === 0) { validMA_ag = false; break; }
+                        const fiXi = fabs[i] / Xi[i];
+                        sumMA_ag += fiXi;
+                        fiXiTerms.push(`\\frac{${fabs[i]}}{${formatNumber(Xi[i], 10)}}`);
+                    }
+                    const sumFiXiTerms = fiXiTerms.join(' + ');
+                    const Me_Arm_ag = validMA_ag ? (n_ind / sumMA_ag) : NaN;
+                    const Me_Arm_ag_calc = validMA_ag ? `\\text{Sumatoria de las divisiones (}\\sum \\frac{f_i}{X_i}\\text{)}\n$$ \\sum \\frac{f_i}{X_i} = ${sumFiXiTerms} = ${formatNumber(sumMA_ag, 10)} $$\n\n\\text{Aplicar la fórmula}\n$$X_h = \\frac{${n_ind}}{${formatNumber(sumMA_ag, 10)}} = ${formatNumber(Me_Arm_ag, 10)}$$\n\n\\text{Resultado:}\n$$X_h = ${formatNumber(Me_Arm_ag, 10)}$$`: `N/A (Marcas de clase X_i son 0)`;
+
+                    let sumVM_ag = 0;
+                    let deviationTerms_ag = [];
+                    for (let i = 0; i < n_clases; i++) {
+                        const diff = Xi[i] - P_Mues_ag;
+                        const diffSqFi = (Math.pow(diff, 2)) * fabs[i];
+                        sumVM_ag += diffSqFi;
+                        deviationTerms_ag.push(`\\left(${formatNumber(Xi[i], 10)} - ${formatNumber(P_Mues_ag, 10)}\\right)^2 \\cdot ${fabs[i]}`);
+                    }
+                    const sumDeviationTerms_ag = deviationTerms_ag.join(' + ');
+                    const Va_Mues_ag = (n_ind > 1) ? (sumVM_ag / (n_ind - 1)) : 0;
+                    const Va_Mues_ag_calc = `\\text{Promedio (}\\bar{X}\\text{)}\n$$\\bar{X} = ${formatNumber(P_Mues_ag, 10)}$$\n\n\\text{Sumatoria ponderada (}\\sum((X_i - \\bar{X})^2 \\cdot f_i)\\text{)}\n$$ \\sum((X_i - \\bar{X})^2 \\cdot f_i) = ${sumDeviationTerms_ag} = ${formatNumber(sumVM_ag, 10)} $$\n\n\\text{Aplicar la fórmula}\n$$S^2 = \\frac{${formatNumber(sumVM_ag, 10)}}{${n_ind - 1}} = ${formatNumber(Va_Mues_ag, 10)}$$\n\n\\text{Resultado:}\n$$S^2 = ${formatNumber(Va_Mues_ag, 10)}$$`;
+                    
+                    const Des_Est_ag = Math.sqrt(Va_Mues_ag);
+                    const Des_Est_ag_calc = `\\text{Varianza calculada (}S^2\\text{)}\n$$S^2 = ${formatNumber(Va_Mues_ag, 10)}$$\n\n\\text{Aplicar la fórmula}\n$$S = \\sqrt{${formatNumber(Va_Mues_ag, 10)}} = ${formatNumber(Des_Est_ag, 10)}$$\n\n\\text{Resultado:}\n$$S = ${formatNumber(Des_Est_ag, 10)}$$`;
+                    
+                    const Cof_Var_ag = Math.abs(Des_Est_ag / P_Mues_ag) * 100;
+                    const Cof_Var_ag_calc = `\\text{Desviación Estándar (}S\\text{) y Promedio (}\\bar{X}\\text{)}\n$$S = ${formatNumber(Des_Est_ag, 10)}\n\\bar{X} = ${formatNumber(P_Mues_ag, 10)}$$\n\n\\text{Aplicar la fórmula}\n$$C.V\\% = \\left( \\frac{${formatNumber(Des_Est_ag, 10)}}{|${formatNumber(P_Mues_ag, 10)}|} \\right) \\cdot 100\\% = ${formatNumber(Cof_Var_ag, 10)}\\%$$\n\n\\text{Resultado:}\n$$C.V\\% = ${formatNumber(Cof_Var_ag, 10)}\\%$$`;
+                    
+                    // --- APPEND SUMMARY MEASURES TO LATEX CODE ---
+                    generatedLatexCode += "\n# Medidas de Resumen (Agrupados)\n\n";
+                    generatedLatexCode += "## Promedio ($\\bar{X}$)\n" + P_Mues_ag_calc + "\n\n";
+                    generatedLatexCode += "## Mediana (Me)\n" + Me_Mues_ag_calc + "\n\n";
+                    generatedLatexCode += "## Moda (Mo)\n" + Mo_Mues_ag_calc + "\n\n";
+                    generatedLatexCode += "## Media Geométrica ($X_g$)\n" + Me_Geo_ag_calc + "\n\n";
+                    generatedLatexCode += "## Media Armónica ($X_h$)\n" + Me_Arm_ag_calc + "\n\n";
+                    generatedLatexCode += "## Varianza ($S^2$)\n" + Va_Mues_ag_calc + "\n\n";
+                    generatedLatexCode += "## Desviación Estándar ($S$)\n" + Des_Est_ag_calc + "\n\n";
+                    generatedLatexCode += "## Coeficiente de Variación ($C.V\\%$)\n" + Cof_Var_ag_calc + "\n\n";
+
+                    outputHtml += `
+                    <p class="summary-table-header">Medidas de Resumen (Agrupados)</p>
+                    <table class="summary-table">
+                        <thead> 
+                            <tr><th>Medida</th><th class="text-right">Valor</th></tr>
+                        </thead>
+                        <tbody class="divide-y divide-gray-700">
+                            <tr class="formula-row" 
+                                data-title="Promedio (\\bar{X}) (Agrupados)" 
+                                data-formula="\\bar{X} = \\frac{\\sum (X_i \\cdot f_i)}{n}\n\n\\text{Donde:}\nX_i = \\text{Marca de Clase}\nf_i = \\text{Frecuencia Absoluta}\nn = \\text{Número total de datos}"
+                                data-calculation="${P_Mues_ag_calc}">
+                                <td>Promedio (\\bar{X})</td><td class="text-right">${formatNumber(P_Mues_ag)}</td>
+                            </tr>
+                            <tr class="formula-row" 
+                                data-title="Mediana (Me) (Agrupados)" 
+                                data-formula="Me = L_i + \\left[ \\frac{\\frac{n}{2} - F_{i-1}}{f_i} \\right] \\cdot A\n\n\\text{Donde:}\nL_i = \\text{Límite inferior de la clase mediana}"
+                                data-calculation="${Me_Mues_ag_calc}">
+                                <td>Mediana (Me)</td><td class="text-right">${formatNumber(Me_Mues_ag)}</td>
+                            </tr>
+                            <tr class="formula-row" 
+                                data-title="Moda (Mo) (Agrupados)" 
+                                data-formula="Mo = L_i + \\left[ \\frac{d_1}{d_1 + d_2} \\right] \\cdot A\n\n\\text{Donde:}\nL_i = \\text{Límite inferior de la clase modal}"
+                                data-calculation="${Mo_Mues_ag_calc}">
+                                <td>Moda (Mo)</td><td class="text-right">${formatNumber(Mo_Mues_ag)}</td>
+                            </tr>
+                            <tr class="formula-row" 
+                                data-title="Media Geométrica (Xg) (Agrupados)" 
+                                data-formula="X_g = 10^{\\left( \\frac{\\sum (f_i \\cdot \\log(X_i))}{n} \\right)}"
+                                data-calculation="${Me_Geo_ag_calc}">
+                                <td>Media Geométrica (Xg)</td><td class="text-right">${formatNumber(Me_Geo_ag)}</td>
+                            </tr>
+                            <tr class="formula-row" 
+                                data-title="Media Armónica (Xh) (Agrupados)" 
+                                data-formula="X_h = \\frac{n}{\\sum \\left(\\frac{f_i}{X_i}\\right)}"
+                                data-calculation="${Me_Arm_ag_calc}">
+                                <td>Media Armónica (Xh)</td><td class="text-right">${formatNumber(Me_Arm_ag)}</td>
+                            </tr>
+                            <tr class="formula-row" 
+                                data-title="Varianza (S²) (Agrupados)" 
+                                data-formula="S^2 = \\frac{\\sum (X_i - \\bar{X})^2 \\cdot f_i}{n - 1}"
+                                data-calculation="${Va_Mues_ag_calc}">
+                                <td>Varianza (S²)</td><td class="text-right">${formatNumber(Va_Mues_ag)}</td>
+                            </tr>
+                            <tr class="formula-row" 
+                                data-title="Desviación Estándar (S) (Agrupados)" 
+                                data-formula="S = \\sqrt{S^2}"
+                                data-calculation="${Des_Est_ag_calc}">
+                                <td>Desviación Estándar (S)</td><td class="text-right">${formatNumber(Des_Est_ag)}</td>
+                            </tr>
+                            <tr class="formula-row" 
+                                data-title="Coef. de Variación (C.V%) (Agrupados)" 
+                                data-formula="C.V\\% = \\left( \\frac{S}{|\\bar{X}|} \\right) \\cdot 100\\%"
+                                data-calculation="${Cof_Var_ag_calc}">
+                                <td>Coef. de Variación (C.V%)</td><td class="text-right">${formatNumber(Cof_Var_ag)}%</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                    `;
+                    
+                    // --- GRÁFICO (CONTINUA - HISTOGRAMA) ---
+                    let chartOptions = JSON.parse(JSON.stringify(chartOptionsBase)); // Clonar base
+                    chartOptions.plugins.title.text = `Histograma de Frecuencias`; 
+                    chartOptions.scales.x.title.text = 'Intervalos';
+                    chartOptions.scales.x.barPercentage = 1.0;
+                    chartOptions.scales.x.categoryPercentage = 1.0;
+                    // Ocultar etiquetas si hay demasiadas clases
+                    if (n_clases > 10) {
+                        chartOptions.plugins.datalabels.display = false;
+                    }
+                    
+                    // Resetear inputs de personalización
+                    chartTitleInput.value = "Histograma de Frecuencias";
+                    chartXLabelInput.value = "Intervalos";
+                    chartYLabelInput.value = "Frecuencia (fi)";
+
+                    window.myBarChart = new Chart(chartContext, {
+                        type: 'bar',
+                        data: {
+                            labels: chartLabels,
+                            datasets: [{
+                                type: 'bar',
+                                label: 'Frecuencia (fi)',
+                                data: fabs,
+                                backgroundColor: chartColor, 
+                                borderColor: chartColor, 
+                                borderWidth: 1
+                            }]
+                        },
+                        options: chartOptions
+                    });
+                }
+                
+                // 5. Mostrar la salida
+                analysisOutput.innerHTML = outputHtml;
+
+                // 6. Hacer scroll automático a los resultados en móvil
+                if (window.innerWidth < 1024) {
+                    resultsArea.scrollIntoView({ behavior: 'smooth' });
+                }
+
+            });
+        });
+    </script>
+</body>
+</html>
